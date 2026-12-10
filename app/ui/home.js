@@ -14,10 +14,10 @@
     kanagawa: { name: 'Kanagawa', insp: 'Hokusai · Die große Welle', pv: ['#1f1f28', '#2a2a37', '#dcd7ba'], acc: ['#7e9cd8', '#98bb6c', '#d27e99', '#e6c384', '#ffa066'] },
     moon: { name: 'Rosé Pine Moon', insp: 'gedämpft, dunkel', pv: ['#232136', '#2a273f', '#e0def4'], acc: ['#c4a7e7', '#9ccfd8', '#ea9a97', '#f6c177', '#eb6f92'] },
     dawn: { name: 'Rosé Pine Dawn', insp: 'gedämpft, hell', pv: ['#faf4ed', '#fffaf3', '#575279'], acc: ['#907aa9', '#56949f', '#d7827e', '#ea9d34', '#b4637a'] },
-    braun: { name: 'Braun', insp: 'Dieter Rams', pv: ['#f1efeb', '#ffffff', '#262626'], acc: ['#ff611a', '#3b7d4f', '#2b5d9b', '#d9a21b'] },
-    nothing: { name: 'Nothing', insp: 'Nothing OS · Punktraster', pv: ['#000000', '#0b0b0b', '#f5f5f5'], acc: ['#d71921', '#f5f5f5', '#8a8a8e'] },
+    braun: { name: 'Werkbank', insp: 'klassisches Industriedesign', pv: ['#f1efeb', '#ffffff', '#262626'], acc: ['#ff611a', '#3b7d4f', '#2b5d9b', '#d9a21b'] },
+    nothing: { name: 'Punkt', insp: 'Schwarz · Punktraster', pv: ['#000000', '#0b0b0b', '#f5f5f5'], acc: ['#d71921', '#f5f5f5', '#8a8a8e'] },
     swiss: { name: 'Swiss Style', insp: 'Internationaler Stil', pv: ['#ffffff', '#ffffff', '#111111'], acc: ['#e4002b', '#0057b8', '#ffcc00'] },
-    op1: { name: 'OP-1', insp: 'Teenage Engineering', pv: ['#e2e2de', '#f0f0ec', '#1a1a1a'], acc: ['#ff6a13', '#2f6fed', '#24b47e'] },
+    op1: { name: 'Synth', insp: 'Synthesizer-Look', pv: ['#e2e2de', '#f0f0ec', '#1a1a1a'], acc: ['#ff6a13', '#2f6fed', '#24b47e'] },
   };
   const design = Object.assign({ theme: 'ueber', accent: '', density: 'luftig', hue: 248, sat: 80, light: 50, mode: 'auto' }, JSON.parse(localStorage.getItem(DKEY) || '{}'));
   if (!localStorage.getItem('ub.ueber.once')) { design.theme = 'ueber'; design.mode = 'auto'; localStorage.setItem('ub.ueber.once', '1'); } // neues Standard-Design einmal setzen
@@ -453,6 +453,12 @@
     acc.append(sw);
     o.append(acc);
     o.append(seg('Abstand', [['luftig', 'Luftig'], ['kompakt', 'Kompakt']], design.density, (v) => (design.density = v)));
+    o.append(seg('Sprache', [['de', 'Deutsch'], ['en', 'English']], window.UBLang?.lang || 'de', (v) => { if (v !== window.UBLang?.lang) window.UBLang?.set(v); }));
+    const vb = el('div', 'opt');
+    const go = el('button', 'btn', 'Vault & Einrichtung …');
+    go.addEventListener('click', async () => { editing = false; drawer = null; window.UBSetup?.show(await invoke('setup_info')); });
+    vb.append(el('span', null, 'Vault'), go);
+    o.append(vb);
     d.append(o);
     return d;
   }

@@ -1,10 +1,10 @@
 /* Überbrain – Stile nach echten Vorbildern (umschaltbar unter Zentrale → Design)
    kanagawa  Hokusai „Die große Welle“ (Farbschema kanagawa.nvim): Tusche, Washi-Weiß, Wellenblau – weiche Karten
    moon/dawn Rosé Pine (Moon dunkel, Dawn hell): gedämpfte Pastelltöne – runde, schwebende Karten
-   braun     Dieter Rams / Braun: Warmgrau, Weiß, Signalorange als Punkt – Pillenform, leichte Grotesk
-   nothing   Nothing OS: Schwarz, Weiß, ein Rot – Punktraster, Mono-Ziffern
+   braun     Werkbank: Warmgrau, Weiß, Signalorange als Punkt – Pillenform, leichte Grotesk
+   nothing   Punkt: Schwarz, Weiß, ein Rot – Punktraster, Mono-Ziffern
    swiss     Internationaler Typografischer Stil: Weiß, Schwarz, Rot – strenges Raster, fette Grotesk
-   op1       Teenage Engineering OP-1: Hellgrau, Farbcode Blau/Grün/Orange – jeder Baustein mit Farbstreifen
+   op1       Synth: Hellgrau, Farbcode Blau/Grün/Orange – jeder Baustein mit Farbstreifen
    Alles über Variablen; die Struktur der Seite bleibt gleich. */
 :root {
   --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;

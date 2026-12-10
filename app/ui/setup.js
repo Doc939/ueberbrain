@@ -112,7 +112,7 @@
     const path = mk('input'); path.type = 'text'; path.placeholder = 'Vollständiger Pfad, z. B. C:\\Users\\…\\Documents\\Mein-Vault';
     path.value = st.kind === 'neu' ? (info.vault || info.suggestion || '') : (info.vault || '');
     const f1 = mk('label', null, 'Name'); f1.append(name);
-    const f2 = mk('label', null, 'Ordner (Pfad kopieren: im Explorer Rechtsklick → „Als Pfad kopieren“, Anführungszeichen werden entfernt)'); f2.append(path);
+    const f2 = mk('label', null, /Mac/.test(navigator.platform) ? 'Ordner (Pfad kopieren: im Finder Wahltaste + Rechtsklick → „… als Pfadname kopieren“)' : 'Ordner (Pfad kopieren: im Explorer Rechtsklick → „Als Pfad kopieren“, Anführungszeichen werden entfernt)'); f2.append(path);
     const msg = mk('p', 'muted');
     b.append(f1, f2, msg);
     if (info.vault) b.append(mk('p', 'muted', 'Aktuell verbunden: ' + info.vault));
@@ -266,7 +266,7 @@
     for (const t of [
       'Zentrale (Strg+H): Überblick, nächste Schritte, Jarvis-Befehle.',
       'Aufträge (Strg+J): Aufgaben an Claude, Codex oder Gemini geben.',
-      'Diese Einrichtung findest du jederzeit unten links (Klick auf den Vault).',
+      'Diese Einrichtung findest du jederzeit unter Design → Vault & Einrichtung.',
     ]) ul.append(mk('li', null, t));
     b.append(ul);
     b.append(mk('div', 'su-wlabel', 'Überbrain wieder entfernen'));
