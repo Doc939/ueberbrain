@@ -481,6 +481,24 @@ fn personal() -> Result<Personal, String> {
     })
 }
 
+/// Echte Updates (0.3.1): signiertes Update von GitHub prüfen / laden, installieren, neu starten.
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let up = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    Ok(up.map(|u| u.version.clone()))
+}
+
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let up = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    let Some(up) = up else { return Err("Keine neue Version gefunden".into()) };
+    app_log(&format!("Update auf {} wird installiert", up.version));
+    up.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    app.restart();
+}
+
 /// W16: Download-Seite eines Updates im Browser öffnen (nur die eigene GitHub-Seite).
 #[tauri::command(async)]
 fn open_link(url: String) -> Result<(), String> {
@@ -4238,12 +4256,13 @@ fn main() {
     std::panic::set_hook(Box::new(|info| app_log(&format!("FEHLER (panic): {info}"))));
     app_log("Programm gestartet");
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Runs::default())
         .invoke_handler(tauri::generate_handler![
             vault_info, tree, open_note, resolve, search, graph, backlinks,
             tasks, toggle_task, projects, ideas, idea_to_project,
             orders, add_order, set_order, run_order,
-            setup_info, setup_vault, setup_prompts, setup_check, rules_update, personal, open_link, layout_info, home, capture,
+            setup_info, setup_vault, setup_prompts, setup_check, rules_update, personal, open_link, update_check, update_install, layout_info, home, capture,
             idea_mindmap, project_mindmap, mindmap_load, mindmap_save, mindmap_ai, mindmap_to_project,
             source_fetch, source_targets, source_analyze, source_file, source_pdf, board, board_save, roadmap, project_digest, project_report, stand_add,
             checkup, jarvis_ask, inbox, inbox_move, inbox_suggest, session_end,

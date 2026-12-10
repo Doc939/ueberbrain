@@ -263,6 +263,14 @@
   // ---------- Updates (W16): neue Version auf GitHub? ----------
   const newer = (a, b) => { const p = (v) => v.replace(/^v/, '').split('.').map(Number); const x = p(a), y = p(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   async function checkUpdate(manual) {
+    // Zuerst echtes Update (signiert, Installation per Klick); sonst Hinweis mit Download.
+    try {
+      const v = await invoke('update_check');
+      if (!v) return null;
+      if (!manual && LS.get('ub.upd.skip', '') === 'v' + v) return null;
+      showUpdate(v, null);
+      return v;
+    } catch (_) { /* kein latest.json o. ä. → Download-Weg */ }
     try {
       const [cur, res] = await Promise.all([window.__TAURI__.app.getVersion(), fetch('https://api.github.com/repos/Doc939/ueberbrain/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })]);
       if (!res.ok) throw new Error('GitHub antwortet nicht (' + res.status + ')');
@@ -282,11 +290,16 @@
     $('updbar')?.remove();
     const b = el('div', 'updbar');
     b.id = 'updbar';
+    const later = el('button', 'btn small', 'Später');
     const go = el('button', 'btn small primary', 'Jetzt aktualisieren');
     go.addEventListener('click', async () => {
+      if (!url) {
+        go.disabled = later.disabled = true; go.textContent = 'Wird geladen …';
+        try { await invoke('update_install'); } catch (e) { toast('Update fehlgeschlagen: ' + e, true); go.disabled = later.disabled = false; go.textContent = 'Jetzt aktualisieren'; }
+        return;
+      }
       try { await invoke('open_link', { url }); toast('Download gestartet – danach den Installer öffnen, Ordo wird ersetzt'); b.remove(); } catch (e) { toast(String(e), true); }
     });
-    const later = el('button', 'btn small', 'Später');
     later.addEventListener('click', () => { LS.set('ub.upd.skip', 'v' + v); b.remove(); });
     b.append(el('span', null, `Ordo ${v} ist da.`), go, later);
     document.body.append(b);

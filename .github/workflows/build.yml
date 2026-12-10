@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# Signier-Schlüssel für Updates (GitHub → Settings → Secrets → Actions)
+env:
+  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
 jobs:
   macos:
     runs-on: macos-latest
@@ -26,17 +31,28 @@ jobs:
       - name: Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Mac-App bauen (Apple Silicon + Intel)
-        run: npx tauri build --target universal-apple-darwin --bundles dmg
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - name: Update-Datei benennen
+        run: |
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          mv Ordo.app.tar.gz "Ordo_${V}_universal.app.tar.gz"
+          mv Ordo.app.tar.gz.sig "Ordo_${V}_universal.app.tar.gz.sig"
       - uses: actions/upload-artifact@v4
         with:
           name: Ordo-macOS
-          path: app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: |
+            app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            app/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.tar.gz
+            app/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.sig
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          files: app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          files: |
+            app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            app/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.tar.gz
 
   windows:
     runs-on: windows-latest
@@ -57,10 +73,42 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Ordo-Windows
-          path: app/src-tauri/target/release/bundle/nsis/*.exe
+          path: |
+            app/src-tauri/target/release/bundle/nsis/*.exe
+            app/src-tauri/target/release/bundle/nsis/*.sig
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           draft: true
           files: app/src-tauri/target/release/bundle/nsis/*.exe
+
+  # latest.json: sagt installierten Ordo-Apps, welche Version neu ist und wo sie liegt
+  updater:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: latest.json schreiben
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const all = fs.readdirSync("dl", { recursive: true }).map((f) => path.join("dl", f));
+            const sig = (re) => { const f = all.find((x) => re.test(x)); if (!f) throw new Error("fehlt: " + re); return f; };
+            const entry = (re) => { const s = sig(re); return { signature: fs.readFileSync(s, "utf8").trim(), url: `https://github.com/${process.env.REPO}/releases/download/${process.env.TAG}/${path.basename(s, ".sig")}` }; };
+            const mac = entry(/universal\.app\.tar\.gz\.sig$/), win = entry(/x64-setup\.exe\.sig$/);
+            const out = { version: process.env.TAG.replace(/^v/, ""), notes: `Ordo ${process.env.TAG}`, pub_date: new Date().toISOString(),
+              platforms: { "windows-x86_64": win, "darwin-x86_64": mac, "darwin-aarch64": mac } };
+            fs.writeFileSync("latest.json", JSON.stringify(out, null, 2));
+            console.log(JSON.stringify(out.platforms, (k, v) => k === "signature" ? "…" : v, 2));
+          '
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: latest.json
