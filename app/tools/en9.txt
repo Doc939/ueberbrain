@@ -1,0 +1,7 @@
+{"Abfragen":"Check","KI":"AI","KI-Arbeit":"AI work","Strg K":"Ctrl K","Netz":"Graph","Wartet auf dich":"Waiting for you","Zuerst erledigen":"Do first",
+"aus":"off","an":"on","Std":"h","Woche":"Week","Projekte":"Projects",
+"Offen (${a})":"Open (${a})","Erledigt (${a})":"Done (${a})",
+"Stand vor ${a} Std":"Updated ${a} h ago","Stand vor ${a} Min":"Updated ${a} min ago","Stand vor ${a} Tagen":"Updated ${a} days ago",
+"Reset heute ${a}":"Resets today ${a}","Reset morgen ${a}":"Resets tomorrow ${a}",
+"${a} (zuletzt)":"${a} (latest)","Projekte › ${a}":"Projects › ${a}","${a} — Aufgaben":"${a} — tasks",
+"⏸ wartet auf ${a}: ${b}":"⏸ waiting for ${a}: ${b}","← ${a}":"← ${a}"}

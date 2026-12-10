@@ -30,7 +30,7 @@
   if (usage.Gemini) usage.Gemini.lines = [];
   const GKEY = 'ub.term.gemView';
   const kTok = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.', ',') + 'k' : String(n));
-  const gemLine = (t) => `${t.n} ${t.n === 1 ? 'Anfrage' : 'Anfragen'} · ${kTok(t.i)} Input · ${kTok(t.o)} Output`;
+  const gemLine = (t) => `${t.n} ${window.UBLang?.lang === 'en' ? (t.n === 1 ? 'request' : 'requests') : (t.n === 1 ? 'Anfrage' : 'Anfragen')} · ${kTok(t.i)} Input · ${kTok(t.o)} Output`;
   const today = () => new Date().toLocaleDateString('sv'); // JJJJ-MM-TT, lokale Zeit
   function gemView(u) {
     const view = localStorage.getItem(GKEY) === 'day' ? 'day' : 'chat';
@@ -594,9 +594,9 @@
     if (x.gone) return 'zurückgesetzt';
     if (x.reset_at) {
       const d = new Date(x.reset_at * 1000), now = new Date();
-      const hm = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      const hm = d.toLocaleTimeString(window.UBLang?.lang === 'en' ? 'en-US' : 'de-DE', { hour: '2-digit', minute: '2-digit' });
       const days = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 864e5);
-      return 'Reset ' + (days === 0 ? 'heute ' + hm : days === 1 ? 'morgen ' + hm : d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + hm);
+      return 'Reset ' + (days === 0 ? 'heute ' + hm : days === 1 ? 'morgen ' + hm : d.toLocaleDateString(window.UBLang?.lang === 'en' ? 'en-US' : 'de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + hm);
     }
     return x.reset ? 'Reset ' + x.reset : '';
   }
@@ -696,7 +696,7 @@
 
   const usageApi = {
     limits: (name) => limitsOf(usage[name] || { lines: [] }),
-    gemini: () => { const u = usage.Gemini; const t = u?.day?.date === today() ? u.day : null; return t ? `heute ${t.n} ${t.n === 1 ? 'Anfrage' : 'Anfragen'}` : ''; },
+    gemini: () => { const u = usage.Gemini; const t = u?.day?.date === today() ? u.day : null; return t ? (window.UBLang?.lang === 'en' ? `today ${t.n} ${t.n === 1 ? 'request' : 'requests'}` : `heute ${t.n} ${t.n === 1 ? 'Anfrage' : 'Anfragen'}`) : ''; },
   };
   window.UBTerminal = { drawStatus, usage: usageApi, toggle, openProject, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
 })();

@@ -57,7 +57,7 @@
     const atBottom = !keepScroll || keepScroll.scrollHeight - keepScroll.scrollTop - keepScroll.clientHeight < 40;
     const draft = box.querySelector('textarea')?.value || '';
     box.innerHTML = '';
-    const list = el('div', 'chlist');
+    const list = el('div', 'chlist'); list.setAttribute('translate', 'no');
     if (!c.msgs.length) {
       const e = el('div', 'chempty');
       e.append(el('p', null, `Chat mit ${p.name}`), el('p', 'muted small', `Ordner: ${c.dirLabel}. Jede Nachricht läuft als eigene Runde, die Sitzung wird fortgesetzt. Freigaben erscheinen als Knöpfe.`));

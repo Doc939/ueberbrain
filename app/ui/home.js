@@ -208,7 +208,7 @@
       const more = el('details', 'more');
       more.open = localStorage.getItem('ub.more') === '1';
       more.addEventListener('toggle', () => localStorage.setItem('ub.more', more.open ? '1' : '0'));
-      more.append(el('summary', null, 'Mehr: ' + rest.map((x) => x.title || T[x.t].name).join(' · ')));
+      more.append(el('summary', null, window.UBLang.t('Mehr:') + ' ' + rest.map((x) => window.UBLang.t(x.title || T[x.t].name)).join(' · ')));
       const g2 = el('div', 'dash');
       for (const item of rest) g2.append(widget(item));
       more.append(g2);
@@ -460,11 +460,11 @@
   // =============== Bausteine: Inhalte ===============
   function greetWord() {
     const h = new Date().getHours();
-    return h < 5 ? 'Noch wach' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
+    return window.UBLang.t(h < 5 ? 'Noch wach' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend');
   }
   function rGreet(b, item) {
     const c = D.c;
-    const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const date = new Date().toLocaleDateString(window.UBLang?.lang === 'en' ? 'en-US' : 'de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     if ((item.v || 0) === 0) {
       const h = el('div', 'g-big');
       h.append(document.createTextNode(greetWord() + ', '), el('em', null, D.home.owner), document.createTextNode('.'));
@@ -953,7 +953,7 @@
     a.addEventListener('click', () => open(item.path));
     b.append(a);
     invoke('open_note', { rel: item.path }).then((n) => {
-      s.innerHTML = n.html;
+      s.innerHTML = n.html; s.setAttribute('translate', 'no');
       s.querySelectorAll('a.wl').forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); open(l.dataset.target); }));
       fitRows(sec);
     }).catch((e) => { s.textContent = 'Fehler: ' + e; });

@@ -343,3 +343,6 @@ html[data-theme="ueber"] .pnext.hubnext { font: 600 18px/1.35 var(--display); le
 html[data-theme="ueber"] .wph { border-radius: 10px; }
 html[data-theme="ueber"] .rgoal { border: 0; background: color-mix(in srgb, var(--accent) 7%, var(--w-bg)); }
 html[data-theme="ueber"] .rstep { border-radius: 9px; }
+
+html[lang="en"] { --kbd: "Ctrl K"; }
+html[lang="en"][data-mac] { --kbd: "⌘ K"; }

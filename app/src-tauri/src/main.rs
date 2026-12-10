@@ -3352,7 +3352,14 @@ fn start_run(
             c.args(["--approval-mode", "auto_edit", "-p", "Erledige den Auftrag oben nach den Regeln."]);
             c
         }
-        "Claude" => return Err("Claude-Aufträge startet der Auftrags-Wächter automatisch".into()),
+        // Läuft ein eigener Auftrags-Wächter (Windows-Skript), übernimmt der Claude-Aufträge; sonst direkt starten
+        "Claude" if watcher_running() => return Err("Claude-Aufträge startet der Auftrags-Wächter automatisch".into()),
+        "Claude" => {
+            // acceptEdits: Dateien im Vault ändern ja, Shell-Befehle nein (im Hintergrund fragt niemand nach)
+            let mut c = cli_command("claude");
+            c.args(["-p", "--permission-mode", "acceptEdits", "--output-format", "text"]);
+            c
+        }
         _ => return Err("Unbekannte KI".into()),
     };
     if agent == "Gemini" {
@@ -3437,7 +3444,7 @@ fn chain_next(
         write_atomic(&p, &insert_open(&src, &line)?)?;
     }
     refresh_overview(root);
-    if next == "Claude" {
+    if next == "Claude" && watcher_running() {
         return Ok("Prüfauftrag an Claude angelegt (Wächter)".into());
     }
     start_run(root.to_path_buf(), line, started.to_string(), None, shared.clone())?;
@@ -3600,8 +3607,8 @@ fn step_continue(name: String, agent: String, date: String, started: String, run
     let root = vault_root()?;
     let line = step_continue_in(&root, &name, &agent, &date)?;
     refresh_overview(&root);
-    if agent == "Claude" {
-        return Ok(if watcher_running() { "Claude übernimmt (Auftrags-Wächter)".into() } else { "Auftrag an Claude angelegt – der Auftrags-Wächter läuft gerade nicht".into() });
+    if agent == "Claude" && watcher_running() {
+        return Ok("Claude übernimmt (Auftrags-Wächter)".into());
     }
     start_run(root, line, started, None, runs.0.clone())?;
     Ok(format!("{agent} arbeitet am nächsten Schritt"))
@@ -3626,7 +3633,7 @@ fn order_answer(line: usize, raw: String, answer: String, started: String, runs:
     let new_line = answer_line(&raw, &answer, &owner())?;
     write_atomic(&p, &replace_line(&src, line, &raw, &new_line)?)?;
     let (_, agent, _, _) = parse_order(&new_line).ok_or("Interner Fehler")?;
-    if agent == "Claude" {
+    if agent == "Claude" && watcher_running() {
         return Ok("Antwort gespeichert – Claude macht über den Auftrags-Wächter weiter".into());
     }
     start_run(root, new_line, started, None, runs.0.clone())?;

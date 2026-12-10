@@ -482,10 +482,9 @@
     if (err) { w.append(el('p', 'err', 'Fehler: ' + err)); return; }
 
     const info = el('p', 'muted');
-    info.textContent = (data.watcher
-      ? '🟢 Auftrags-Wächter läuft: neue Claude-Aufträge erledigt Claude automatisch.'
-      : '⚪ Auftrags-Wächter läuft nicht: Claude-Aufträge bleiben liegen, bis du ihn startest oder eine Claude-Sitzung sie aufnimmt.')
-      + ' Codex und Gemini startest du hier mit ▶.';
+    info.textContent = data.watcher
+      ? 'Auftrags-Wächter läuft: neue Claude-Aufträge erledigt Claude automatisch. Codex und Gemini startest du mit ▶.'
+      : 'Mit ▶ arbeitet die KI den Auftrag im Hintergrund ab, hakt ihn ab und schreibt das Ergebnis dazu.';
     w.append(info);
 
     // Neuer Auftrag
@@ -525,7 +524,7 @@
       if (running.has(o.raw)) {
         row.append(el('span', 'muted', '⏳ läuft …'));
       } else {
-        if (o.waiting == null && o.agent !== 'Claude') {
+        if (o.waiting == null && (o.agent !== 'Claude' || !data.watcher)) {
           const then = el('select');
           then.title = 'Kette: welche KI prüft das Ergebnis danach?';
           [['', 'ohne Prüfung'], ...AGENTS.filter((a) => a !== o.agent).map((a) => [a, 'danach prüft ' + a])]

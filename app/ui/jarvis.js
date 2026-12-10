@@ -105,7 +105,7 @@
     const top = el('div', 'jvtop');
     const g = el('div', 'jvgreet');
     g.append(document.createTextNode(ctx.greet + ', '), el('em', null, ctx.D.home.owner), document.createTextNode('.'));
-    top.append(g, el('span', 'jvdate', new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })), el('span', 'spacer'));
+    top.append(g, el('span', 'jvdate', new Date().toLocaleDateString(window.UBLang?.lang === 'en' ? 'en-US' : 'de-DE', { weekday: 'long', day: 'numeric', month: 'long' })), el('span', 'spacer'));
     const pill = (text, cls, fn, title) => { const x = el(fn ? 'button' : 'span', 'jvpill ' + cls, text); if (fn) x.addEventListener('click', fn); if (title) x.title = title; top.append(x); };
     const overdue = (c.important || []).filter((t) => t.due && t.due < today).length;
     if (overdue) pill(`${overdue} überfällig`, 'bad');

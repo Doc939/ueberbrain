@@ -109,7 +109,7 @@ async function open(path) {
     const note = await invoke('open_note', { rel: path });
     current = note.path;
     crumb.textContent = note.path.replace(/\.md$/, '').split('/').join(' › ');
-    noteEl.innerHTML = note.html;
+    noteEl.innerHTML = note.html; noteEl.setAttribute('translate', 'no');
     showGraph(false);
     $('view').scrollTop = 0;
     wireLinks();

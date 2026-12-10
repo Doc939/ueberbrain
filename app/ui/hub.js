@@ -489,7 +489,7 @@
     if (list.length) return S.ctx.taskList(b, rel, list);
     const note = await invoke('open_note', { rel });
     const h = el('div', 'hbnote');
-    h.innerHTML = note.html;
+    h.innerHTML = note.html; h.setAttribute('translate', 'no');
     h.querySelector('h1')?.remove();
     b.append(h);
   }

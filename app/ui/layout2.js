@@ -64,6 +64,7 @@
 
   // ---------- Kleinkram ----------
   $('designBtn')?.addEventListener('click', () => window.UBHome?.design());
+  { const lb = $('langBtn'); if (lb && window.UBLang) { const en = window.UBLang.lang === 'en'; lb.querySelector('span').textContent = en ? 'Deutsch' : 'English'; lb.addEventListener('click', () => window.UBLang.set(en ? 'de' : 'en')); } }
   document.querySelector('#rail .brand')?.addEventListener('click', () => window.UBHome?.show());
 })();
 
