@@ -1,6 +1,6 @@
 # Überbrain
 
-Desktop-App (Tauri 2) als Zentrale für ein „Zweites Gehirn“ aus Markdown-Dateien: Notizen, Ideen, Projekte, Todos und Aufträge an KIs (Claude, Codex, Gemini) an einem Ort.
+Überbrain ist eine kostenlose Desktop-App, in der du alle Projekte, Ideen, Todos und Notizen als normale Markdown-Dateien an einem Ort siehst, ähnlich wie in Obsidian. Der Unterschied: Claude, Codex und Gemini arbeiten nach festen Regeln direkt in diesem Vault mit. Sie bekommen Aufträge, übergeben Arbeit aneinander und prüfen sich gegenseitig. Dabei durchläuft eine Sache den ganzen Weg von der Quelle über Idee und Mindmap bis zum fertigen Projekt. Alles läuft lokal, ohne Server und ohne eigene KI-Kosten, weil jeder seine eigenen Abos nutzt.
 
 - Vault-Ansicht mit Baum, Markdown, `[[Links]]`, Rückverweisen und Graph
 - Projekte, Todos, Ideen, Mindmaps, Roadmaps
