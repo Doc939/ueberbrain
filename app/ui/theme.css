@@ -1,0 +1,292 @@
+/* =====================================================================
+   Überbrain – Standard-Design „Überbrain“
+   Vorbilder: macOS/iOS (Systemfarben, Seitenleiste, große Titel),
+   apple.com (ruhige Flächen, Pillen-Knöpfe), Things 3 (Listen), Linear (Befehlszeile).
+   Regeln: neutrale Graustufen statt getönter Flächen, eine Akzentfarbe,
+   Tiefe durch weiche Schatten statt Rahmen, große klare Typografie.
+   ===================================================================== */
+
+html[data-theme="ueber"] {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --gap: 18px;
+  --ease: cubic-bezier(.22, .9, .25, 1);
+
+  /* Hell */
+  --bg: #f5f5f7; --panel: #ececee; --raise: #ffffff; --sunk: #f0f0f2;
+  --line: rgb(0 0 0 / .07); --line2: rgb(0 0 0 / .14);
+  --text: #1d1d1f; --muted: #6e6e73; --faint: #a1a1a6;
+  --accent-ink: #ffffff;
+  --ok: #248a3d; --warn: #c93400; --bad: #d70015;
+  --c1: var(--accent); --c2: #30b0c7; --c3: #34c759; --c4: #ff9f0a;
+  --hover: rgb(0 0 0 / .045); --code: #f2f2f4; --fill: rgb(118 118 128 / .12);
+  --h-font: var(--display); --h-weight: 600; --h-track: -.022em;
+  --num-font: var(--display); --num-weight: 600; --num-track: -.03em;
+  --label-font: var(--sans); --label-case: none; --label-track: 0; --label-size: 13px;
+  --radius: 18px; --btn-radius: 9px;
+  --w-bg: #ffffff; --w-border: 0; --w-top: 0; --w-image: none; --w-pad: 20px 22px 22px;
+  --w-shadow: 0 0 0 .5px rgb(0 0 0 / .05), 0 1px 3px rgb(0 0 0 / .04), 0 10px 30px -12px rgb(0 0 0 / .08);
+  --pop-shadow: 0 0 0 .5px rgb(0 0 0 / .08), 0 12px 40px rgb(0 0 0 / .16), 0 2px 8px rgb(0 0 0 / .06);
+  --glass: rgb(246 246 248 / .78);
+  color-scheme: light;
+}
+html[data-theme="ueber"][data-mode="dunkel"] {
+  --bg: #0f0f10; --panel: #1a1a1c; --raise: #1c1c1e; --sunk: #141415;
+  --line: rgb(255 255 255 / .08); --line2: rgb(255 255 255 / .16);
+  --text: #f5f5f7; --muted: #a1a1a6; --faint: #6e6e73;
+  --ok: #30d158; --warn: #ff9f0a; --bad: #ff453a;
+  --c2: #64d2ff; --c3: #30d158; --c4: #ffd60a;
+  --hover: rgb(255 255 255 / .06); --code: #232326; --fill: rgb(118 118 128 / .24);
+  --w-bg: #1c1c1e;
+  --w-shadow: 0 0 0 .5px rgb(255 255 255 / .07), 0 10px 30px -14px rgb(0 0 0 / .7);
+  --pop-shadow: 0 0 0 .5px rgb(255 255 255 / .1), 0 18px 50px rgb(0 0 0 / .6);
+  --glass: rgb(28 28 30 / .72);
+  color-scheme: dark;
+}
+
+/* ---------- Grundlagen ---------- */
+html[data-theme="ueber"] body {
+  font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; letter-spacing: -.003em;
+  --h-font: var(--display); --h-weight: 600; --h-track: -.022em;
+  --label-font: var(--sans); --label-case: none; --label-track: 0; --label-size: 13px;
+}
+html[data-theme="ueber"] ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; }
+html[data-theme="ueber"] ::-webkit-scrollbar { width: 12px; height: 12px; }
+html[data-theme="ueber"] ::-webkit-scrollbar-thumb { background: rgb(128 128 128 / .32); border: 4px solid transparent; background-clip: padding-box; border-radius: 10px; }
+html[data-theme="ueber"] ::-webkit-scrollbar-thumb:hover { background-color: rgb(128 128 128 / .5); }
+html[data-theme="ueber"] :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; border-radius: 6px; }
+html[data-theme="ueber"] a { color: var(--accent); }
+
+/* ---------- Seitenleiste (macOS-Quellliste) ---------- */
+html[data-theme="ueber"] #rail {
+  width: 220px; padding: 14px 10px 12px; gap: 1px;
+  background: var(--glass); backdrop-filter: saturate(180%) blur(30px); -webkit-backdrop-filter: saturate(180%) blur(30px);
+  border-right: .5px solid var(--line2);
+}
+html[data-theme="ueber"] #rail .brand { font: 600 17px/1 var(--display); letter-spacing: -.02em; display: flex; align-items: center; gap: 9px; }
+html[data-theme="ueber"] #rail .brand::before {
+  content: ""; width: 22px; height: 22px; border-radius: 7px; flex: none;
+  background: radial-gradient(circle at 32% 30%, rgb(255 255 255 / .55), transparent 42%), linear-gradient(145deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent) 55%, color-mix(in srgb, var(--accent) 70%, #000));
+  box-shadow: 0 1px 2px rgb(0 0 0 / .2), inset 0 0 0 .5px rgb(255 255 255 / .25);
+}
+html[data-theme="ueber"] #rail .brand::after { display: none; }
+html[data-theme="ueber"] .rhead { margin-bottom: 18px; }
+html[data-theme="ueber"] .rl { padding: 6px 10px; border-radius: 8px; color: var(--text); font-size: 13.5px; font-weight: 450; gap: 11px; transition: background .12s; }
+html[data-theme="ueber"] .rl svg { width: 18px; height: 18px; stroke-width: 1.7; color: var(--accent); }
+html[data-theme="ueber"] .rl:hover { background: var(--hover); }
+html[data-theme="ueber"] .rl.on { background: rgb(0 0 0 / .085); color: var(--text); font-weight: 560; }
+html[data-theme="ueber"][data-mode="dunkel"] .rl.on { background: rgb(255 255 255 / .1); }
+html[data-theme="ueber"] .rl.on::before { display: none; }
+html[data-theme="ueber"] .rl .cnt { color: var(--faint); font-size: 12px; font-weight: 450; }
+html[data-theme="ueber"] .rl .cnt.warn { background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; min-width: 18px; text-align: center; padding: 0 6px; }
+html[data-theme="ueber"] .rsep { background: none; height: 14px; margin: 0; }
+html[data-theme="ueber"] #rail .rl:is(#sideBtn, #graphBtn, #termBtn, #designBtn, #modeBtn, #langBtn) svg { color: var(--muted); }
+html[data-theme="ueber"] .rgroup { font-size: 11px; font-weight: 600; color: var(--faint); padding: 0 10px 4px; letter-spacing: .01em; }
+html[data-theme="ueber"] body.railmini #rail:hover { width: 220px; box-shadow: var(--pop-shadow); }
+
+/* Notizen-Spalte */
+html[data-theme="ueber"] #side { background: var(--sunk); border-right: .5px solid var(--line2); }
+html[data-theme="ueber"] #side .sidettl { font-size: 13px; font-weight: 600; color: var(--text); }
+html[data-theme="ueber"] .item { padding: 4px 9px; border-radius: 7px; font-size: 13px; }
+html[data-theme="ueber"] .item.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+html[data-theme="ueber"] .kids { border-left: 0; margin-left: 9px; }
+html[data-theme="ueber"] footer { border-top: .5px solid var(--line); }
+
+/* ---------- Werkzeugleiste oben ---------- */
+html[data-theme="ueber"] #bar { height: 56px; padding: 0 20px 0 16px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(180%) blur(20px); border-bottom: .5px solid transparent; position: relative; z-index: 30; }
+html[data-theme="ueber"] main:has(#view:not([data-top])) #bar { border-bottom-color: var(--line); }
+html[data-theme="ueber"] #crumb { font-size: 13px; font-weight: 450; color: var(--muted); }
+html[data-theme="ueber"] .cmd { flex: 0 1 520px; }
+html[data-theme="ueber"] .cmd #q {
+  height: 34px; padding: 0 64px 0 34px; border-radius: 10px; border: 0; font-size: 13.5px;
+  background-color: var(--fill); background-position: 12px center; color: var(--text); transition: background-color .15s, box-shadow .15s;
+}
+html[data-theme="ueber"] .cmd #q::placeholder { color: var(--muted); }
+html[data-theme="ueber"] .cmd #q:focus { background-color: var(--raise); box-shadow: var(--pop-shadow); outline: none; }
+html[data-theme="ueber"] .cmd::after {
+  content: var(--kbd, "Strg K"); position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none;
+  font: 450 11px/1 var(--sans); color: var(--faint); padding: 4px 6px; border-radius: 5px; background: rgb(128 128 128 / .12);
+}
+html[data-mac] .cmd::after { --kbd: "⌘ K"; }
+html[data-theme="ueber"] .cmd:focus-within::after { opacity: 0; }
+html[data-theme="ueber"] #results { top: calc(100% + 8px); padding: 6px; border: 0; border-radius: 14px; background: var(--raise); box-shadow: var(--pop-shadow); }
+html[data-theme="ueber"] .hit { border-radius: 8px; padding: 8px 10px; }
+html[data-theme="ueber"] .hit:hover, html[data-theme="ueber"] .hit.sel { background: var(--accent); color: #fff; }
+html[data-theme="ueber"] .hit:hover .p, html[data-theme="ueber"] .hit.sel .p { color: rgb(255 255 255 / .8); }
+html[data-theme="ueber"] #umini { font-size: 12px; gap: 14px; }
+html[data-theme="ueber"] .backpill { border: 0; background: var(--fill); color: var(--text); font-weight: 450; padding: 5px 12px 5px 10px; }
+html[data-theme="ueber"] .backpill:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+
+/* ---------- Inhalt ---------- */
+html[data-theme="ueber"] #note { padding: 34px 48px 60px; max-width: 920px; font-size: 15px; line-height: 1.62; }
+html[data-theme="ueber"] #note:has(.dashwrap), html[data-theme="ueber"] #note:has(.panel) { max-width: 1240px; margin: 0 auto; }
+html[data-theme="ueber"] #note h1 { font: 700 34px/1.12 var(--display); letter-spacing: -.026em; margin: 0 0 .5em; }
+html[data-theme="ueber"] #note h2 { font: 650 22px/1.25 var(--display); letter-spacing: -.018em; border-bottom: 0; padding-bottom: 0; margin-top: 1.6em; }
+html[data-theme="ueber"] #note h3 { font: 600 17px/1.3 var(--display); letter-spacing: -.012em; }
+html[data-theme="ueber"] #note a.wl { border-bottom: 0; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+html[data-theme="ueber"] #note a.wl:hover { text-decoration-color: var(--accent); }
+html[data-theme="ueber"] #note code { background: var(--fill); border-radius: 5px; font-size: .86em; }
+html[data-theme="ueber"] #note pre { background: var(--code); border-radius: 12px; padding: 14px 16px; }
+html[data-theme="ueber"] #note table { border-radius: 12px; }
+html[data-theme="ueber"] #note th { font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: .5px solid var(--line2); }
+html[data-theme="ueber"] #note td { border-bottom: .5px solid var(--line); }
+html[data-theme="ueber"] #note blockquote { border-left: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); }
+html[data-theme="ueber"] #backlinks { border-top: .5px solid var(--line); margin: 0 auto 60px; max-width: 824px; }
+
+/* ---------- Knöpfe, Felder, Schalter ---------- */
+html[data-theme="ueber"] :is(.btn, .panel button.btn, .idea button, .wedit button, .su-wtabs button) {
+  border: 0; border-radius: 980px; padding: 6px 15px; font-size: 13px; font-weight: 450;
+  background: var(--fill); color: var(--text); transition: background .15s, transform .1s, filter .15s;
+}
+html[data-theme="ueber"] :is(.btn, .panel button.btn, .idea button):hover { background: color-mix(in srgb, var(--accent) 14%, var(--fill)); color: var(--accent); border-color: transparent; }
+html[data-theme="ueber"] :is(.btn, .panel button.btn, .idea button):active { transform: scale(.97); }
+html[data-theme="ueber"] :is(.btn.primary, .panel button.btn.primary, button.primary) { background: var(--accent); color: #fff; box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+html[data-theme="ueber"] :is(.btn.primary, .panel button.btn.primary, button.primary):hover { background: var(--accent); color: #fff; filter: brightness(1.08); }
+html[data-theme="ueber"] :is(.idea input[type=text], .form select, .form input[type=text], .setup input, .cap input, textarea, select, input[type=text]:not(#q), input[type=search]:not(#q), input[type=url]) {
+  background: var(--fill); border: 0; border-radius: 10px; padding: 8px 12px; color: var(--text); font-size: 14px; box-shadow: none;
+}
+html[data-theme="ueber"] :is(.cap input, textarea, select, input[type=text]:not(#q), input[type=url]):focus { outline: none; background: var(--raise); box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 32%, transparent), 0 0 0 .5px var(--accent); }
+html[data-theme="ueber"] .seg { background: var(--fill); border: 0; border-radius: 9px; padding: 2px; }
+html[data-theme="ueber"] .seg button { border-radius: 7px; font-size: 12.5px; font-weight: 450; padding: 4px 12px; color: var(--text); }
+html[data-theme="ueber"] .seg button.on { background: var(--raise); box-shadow: 0 1px 1px rgb(0 0 0 / .06), 0 2px 6px rgb(0 0 0 / .1), 0 0 0 .5px rgb(0 0 0 / .04); }
+html[data-theme="ueber"][data-mode="dunkel"] .seg button.on { background: #636366; }
+html[data-theme="ueber"] .swatches { gap: 10px; }
+html[data-theme="ueber"] .swatches button { width: 22px; height: 22px; border: 0; box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .15); }
+html[data-theme="ueber"] .swatches button.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+html[data-theme="ueber"] input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+html[data-theme="ueber"] #toast { border-radius: 14px; background: var(--raise); color: var(--text); box-shadow: var(--pop-shadow); padding: 12px 18px; font-weight: 450; }
+html[data-theme="ueber"] #toast.bad { background: var(--bad); color: #fff; }
+
+/* ---------- Karten / Bausteine ---------- */
+html[data-theme="ueber"] .w > .wi, html[data-theme="ueber"] .card, html[data-theme="ueber"] .su-wbox, html[data-theme="ueber"] .drawer {
+  background: var(--w-bg); border: 0; border-radius: var(--radius); box-shadow: var(--w-shadow);
+}
+html[data-theme="ueber"] .w.acc > .wi { box-shadow: var(--w-shadow); }
+html[data-theme="ueber"] .wt { font: 600 15px/1.2 var(--display); letter-spacing: -.012em; color: var(--text); }
+html[data-theme="ueber"] .wc { background: var(--fill); color: var(--muted); font-weight: 600; }
+html[data-theme="ueber"] .card { padding: 18px 20px; transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+html[data-theme="ueber"] .card:hover { transform: translateY(-3px); box-shadow: var(--pop-shadow); }
+html[data-theme="ueber"] .card h3 { font: 650 18px/1.2 var(--display) !important; letter-spacing: -.016em; }
+html[data-theme="ueber"] :is(.bar-prog, .pbar, .prow2 .pbar) { height: 6px; background: var(--fill); border-radius: 6px; }
+html[data-theme="ueber"] :is(.bar-prog > div, .pbar > i, .prow2 .pbar i) { background: var(--accent); border-radius: 6px; }
+html[data-theme="ueber"] .task { padding: 7px 8px; border-radius: 9px; gap: 11px; }
+html[data-theme="ueber"] .task + .task { box-shadow: 0 -.5px 0 var(--line); }
+html[data-theme="ueber"] .task input { margin-top: 3px; width: 18px; height: 18px; border-radius: 50%; }
+html[data-theme="ueber"] .sec { font: 600 13px/1.3 var(--sans); color: var(--muted); margin: 28px 0 8px; }
+html[data-theme="ueber"] .idea { border-bottom: .5px solid var(--line); padding: 12px 0; }
+html[data-theme="ueber"] .agent { font-size: 11px; padding: 2px 9px; color: #fff; }
+html[data-theme="ueber"] .agent.Claude { background: #d97757; } html[data-theme="ueber"] .agent.Codex { background: #1d1d1f; } html[data-theme="ueber"] .agent.Gemini { background: #4285f4; }
+html[data-theme="ueber"][data-mode="dunkel"] .agent.Codex { background: #48484a; }
+html[data-theme="ueber"] .stamp { background: var(--fill); }
+html[data-theme="ueber"] .palette button { background: var(--sunk); border: 0; border-radius: 12px; }
+html[data-theme="ueber"] .palette button:hover { background: color-mix(in srgb, var(--accent) 10%, var(--sunk)); }
+html[data-theme="ueber"] .stylecard { border: 0; border-radius: 14px; box-shadow: 0 0 0 .5px var(--line2); }
+html[data-theme="ueber"] .stylecard.on { box-shadow: 0 0 0 2.5px var(--accent); }
+html[data-theme="ueber"] .stylecard .nm { background: var(--raise); }
+
+/* Zentrale */
+html[data-theme="ueber"] .dashwrap { max-width: 1180px; }
+html[data-theme="ueber"] .g-big { font: 700 clamp(32px, 3.4vw, 44px)/1.05 var(--display); letter-spacing: -.03em; }
+html[data-theme="ueber"] .g-big em { color: var(--text); }
+html[data-theme="ueber"] body.newui .jvgreet { font: 700 34px/1.1 var(--display); letter-spacing: -.028em; }
+html[data-theme="ueber"] .g-aff { border-left: 0; padding-left: 0; font-size: 15px; }
+html[data-theme="ueber"] .num b { font-size: 40px; font-weight: 650; }
+html[data-theme="ueber"] .num:hover, html[data-theme="ueber"] .prow2:hover, html[data-theme="ueber"] .lrow:hover, html[data-theme="ueber"] .prow:hover { background: var(--hover); }
+html[data-theme="ueber"] .prow2 { border-radius: 10px; padding: 10px 8px; }
+html[data-theme="ueber"] .prow2 + .prow2 { border-top: .5px solid var(--line); }
+html[data-theme="ueber"] .prow2 b { color: var(--text); font-weight: 600; }
+html[data-theme="ueber"] .fcard { background: var(--sunk); border-radius: 14px; }
+html[data-theme="ueber"] details.more > summary { border: 0; background: var(--fill); color: var(--text); font-weight: 450; padding: 7px 14px; }
+html[data-theme="ueber"] .pchip { background: var(--fill); }
+
+/* Chat/Terminal rechts */
+html[data-theme="ueber"] body.newui #tdock { border-left: .5px solid var(--line2); background: var(--sunk); }
+html[data-theme="ueber"] :is(.tdterms, .tdcard) { border-radius: 14px; }
+
+/* Graph */
+html[data-theme="ueber"] #legend { border: 0; border-radius: 14px; background: var(--glass); backdrop-filter: blur(20px); box-shadow: var(--pop-shadow); }
+
+/* Bewegung */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="ueber"] #note > * { animation: ub-in .32s var(--ease) both; }
+  @keyframes ub-in { from { opacity: 0; transform: translateY(6px); } }
+}
+
+/* ---------- Heute (Zentrale) ---------- */
+/* Kopf frei ohne Karte, wie die Heute-Ansicht von iOS */
+html[data-theme="ueber"] .w:has(.jv) > .wi { background: none; box-shadow: none; padding: 8px 4px 6px; }
+html[data-theme="ueber"] .w:has(.jv) .wh { display: none; }
+html[data-theme="ueber"] .jvtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+html[data-theme="ueber"] .jvtop > .jvdate { order: -1; flex-basis: 100%; font: 600 13px/1.2 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+html[data-theme="ueber"] .jvtop > .spacer { flex: 1; }
+html[data-theme="ueber"] .jvtop > .jvgreet { margin-right: 8px; }
+html[data-theme="ueber"] body.newui .jvgreet { font: 700 34px/1.1 var(--display); letter-spacing: -.028em; }
+html[data-theme="ueber"] .g-aff { border-left: 0; padding-left: 0; font-size: 15px; }
+html[data-theme="ueber"] .num b { font-size: 40px; font-weight: 650; }
+html[data-theme="ueber"] .num:hover, html[data-theme="ueber"] .prow2:hover, html[data-theme="ueber"] .lrow:hover, html[data-theme="ueber"] .prow:hover { background: var(--hover); }
+html[data-theme="ueber"] .prow2 { border-radius: 10px; padding: 10px 8px; }
+html[data-theme="ueber"] .prow2 + .prow2 { border-top: .5px solid var(--line); }
+html[data-theme="ueber"] .prow2 b { color: var(--text); font-weight: 600; }
+html[data-theme="ueber"] .fcard { background: var(--sunk); border-radius: 14px; }
+html[data-theme="ueber"] details.more > summary { border: 0; background: var(--fill); color: var(--text); font-weight: 450; padding: 7px 14px; }
+html[data-theme="ueber"] .pchip { background: var(--fill); }
+
+/* Chat/Terminal rechts */
+html[data-theme="ueber"] body.newui #tdock { border-left: .5px solid var(--line2); background: var(--sunk); }
+html[data-theme="ueber"] :is(.tdterms, .tdcard) { border-radius: 14px; }
+
+/* Graph */
+html[data-theme="ueber"] #legend { border: 0; border-radius: 14px; background: var(--glass); backdrop-filter: blur(20px); box-shadow: var(--pop-shadow); }
+
+/* Bewegung */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="ueber"] #note > * { animation: ub-in .32s var(--ease) both; }
+  @keyframes ub-in { from { opacity: 0; transform: translateY(6px); } }
+}
+
+/* ---------- Heute (Zentrale) ---------- */
+/* Kopf frei ohne Karte, wie die Heute-Ansicht von iOS */
+html[data-theme="ueber"] .w:has(.jv) > .wi { background: none; box-shadow: none; padding: 8px 4px 6px; }
+html[data-theme="ueber"] .w:has(.jv) .wh { display: none; }
+html[data-theme="ueber"] body.newui .jvgreet { font: 700 clamp(30px, 3.2vw, 40px)/1.08 var(--display); letter-spacing: -.03em; }
+html[data-theme="ueber"] .jvgreet em { font-style: normal; color: var(--text); }
+html[data-theme="ueber"] .jvpill { border: 0; background: var(--fill); color: var(--text); font-weight: 450; padding: 5px 12px; font-size: 12.5px; }
+html[data-theme="ueber"] .jvpill.warn { background: color-mix(in srgb, var(--c4) 16%, transparent); color: color-mix(in srgb, var(--c4) 75%, var(--text)); }
+html[data-theme="ueber"] .jvpill.bad { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+html[data-theme="ueber"] .jvchips { margin-top: 12px; gap: 8px; }
+html[data-theme="ueber"] .jvchip { border: 0; background: var(--w-bg); box-shadow: var(--w-shadow); color: var(--text); font-weight: 450; font-size: 13px; padding: 7px 14px; transition: transform .15s var(--ease), box-shadow .15s; }
+html[data-theme="ueber"] .jvchip:hover { transform: translateY(-1px); box-shadow: var(--pop-shadow); }
+html[data-theme="ueber"] .jvchip.on { background: var(--accent); color: #fff; }
+html[data-theme="ueber"] .jvaff { font-style: normal; }
+html[data-theme="ueber"] .jvsync { color: var(--faint); }
+
+/* „Heute“-Baustein: Hülle unsichtbar, links und rechts eigene Karten */
+html[data-theme="ueber"] .w:has(> .wi .today) > .wi { background: none; box-shadow: none; padding: 0; }
+html[data-theme="ueber"] .w:has(> .wi .today) .wh { display: none; }
+html[data-theme="ueber"] .today { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: var(--gap); align-items: start; }
+html[data-theme="ueber"] .tleft, html[data-theme="ueber"] .tright { background: var(--w-bg); box-shadow: var(--w-shadow); border-radius: var(--radius); padding: 18px 18px 14px; gap: 0; }
+html[data-theme="ueber"] .rlabel { font: 650 17px/1.25 var(--display); letter-spacing: -.016em; color: var(--text); margin: 0 4px 10px; }
+html[data-theme="ueber"] .twait { margin: 0 0 18px; display: flex; flex-direction: column; }
+html[data-theme="ueber"] .twait > .small.muted { margin: 0 4px 6px; font-size: 12.5px; }
+html[data-theme="ueber"] .pwait { border: 0; border-radius: 14px; background: color-mix(in srgb, var(--c4) 11%, var(--w-bg)); padding: 14px 16px; gap: 4px; }
+html[data-theme="ueber"] .pwait > .small:first-child { font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--c4) 70%, var(--text)); }
+html[data-theme="ueber"] .pwq { font: 600 15.5px/1.4 var(--display); letter-spacing: -.01em; }
+html[data-theme="ueber"] .standform input { background: var(--raise); border: 0; box-shadow: 0 0 0 .5px var(--line2); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; }
+html[data-theme="ueber"] .trow { align-items: center; gap: 12px; padding: 9px 6px; border-radius: 10px; }
+html[data-theme="ueber"] .trow + .trow { box-shadow: 0 -.5px 0 var(--line); border-top-left-radius: 0; border-top-right-radius: 0; }
+html[data-theme="ueber"] .trow .rdue { min-width: 0; }
+html[data-theme="ueber"] .trow .rdue:empty { display: none; }
+html[data-theme="ueber"] .trow input[type=checkbox], html[data-theme="ueber"] .task input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 70%, transparent); background: transparent; display: grid; place-items: center; transition: background .15s, border-color .15s;
+}
+html[data-theme="ueber"] .trow input[type=checkbox]:hover, html[data-theme="ueber"] .task input[type=checkbox]:hover { border-color: var(--accent); }
+html[data-theme="ueber"] .trow input[type=checkbox]:checked, html[data-theme="ueber"] .task input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+html[data-theme="ueber"] :is(.trow, .task) input[type=checkbox]:checked::after { content: ""; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+html[data-theme="ueber"] .tright .trows { margin: 0 -4px; }
+html[data-theme="ueber"] .prow2 { grid-template-columns: 10px minmax(100px, 170px) 1fr 84px 36px; padding: 11px 8px; }
+html[data-theme="ueber"] .prow2 > i { width: 9px; height: 9px; background: var(--accent) !important; opacity: .9; }
+html[data-theme="ueber"] .prow2 .pnx { font-size: 13.5px; }
+html[data-theme="ueber"] .tright > a.linkish { margin: 10px 4px 2px; font-weight: 450; font-size: 13px; }
+html[data-theme="ueber"] details.more { margin-top: 8px; }

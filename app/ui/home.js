@@ -9,6 +9,7 @@
   // ---------- Design (Theme, Akzent, Dichte) ----------
   // Stile nach echten Vorbildern; pv = Vorschau [Hintergrund, Karte, Text]
   const STYLES = {
+    ueber: { name: 'Überbrain', insp: 'Standard · hell/dunkel · Akzentfarbe', pv: ['#f5f5f7', '#ffffff', '#1d1d1f'], acc: ['#0071e3', '#7d5bed', '#e5457a', '#ff6b35', '#f2a900', '#2fa84f', '#1a9fb8', '#8e8e93'] },
     klar: { name: 'Klar', insp: 'hell/dunkel · Farbe frei wählbar', pv: ['#f3f4f8', '#ffffff', '#1d1b2e'], acc: ['#5b45f0', '#2f7fe0', '#1fa59a', '#2e9e5b', '#e8782a', '#d6457a'], hues: [248, 214, 175, 145, 25, 335] },
     kanagawa: { name: 'Kanagawa', insp: 'Hokusai · Die große Welle', pv: ['#1f1f28', '#2a2a37', '#dcd7ba'], acc: ['#7e9cd8', '#98bb6c', '#d27e99', '#e6c384', '#ffa066'] },
     moon: { name: 'Rosé Pine Moon', insp: 'gedämpft, dunkel', pv: ['#232136', '#2a273f', '#e0def4'], acc: ['#c4a7e7', '#9ccfd8', '#ea9a97', '#f6c177', '#eb6f92'] },
@@ -18,14 +19,15 @@
     swiss: { name: 'Swiss Style', insp: 'Internationaler Stil', pv: ['#ffffff', '#ffffff', '#111111'], acc: ['#e4002b', '#0057b8', '#ffcc00'] },
     op1: { name: 'OP-1', insp: 'Teenage Engineering', pv: ['#e2e2de', '#f0f0ec', '#1a1a1a'], acc: ['#ff6a13', '#2f6fed', '#24b47e'] },
   };
-  const design = Object.assign({ theme: 'klar', accent: '', density: 'luftig', hue: 248, sat: 80, light: 50, mode: 'hell' }, JSON.parse(localStorage.getItem(DKEY) || '{}'));
-  if (!localStorage.getItem('ub.klar.once')) { design.theme = 'klar'; localStorage.setItem('ub.klar.once', '1'); } // Test: einmal auf „Klar“ stellen
-  if (!STYLES[design.theme]) design.theme = 'klar';
+  const design = Object.assign({ theme: 'ueber', accent: '', density: 'luftig', hue: 248, sat: 80, light: 50, mode: 'auto' }, JSON.parse(localStorage.getItem(DKEY) || '{}'));
+  if (!localStorage.getItem('ub.ueber.once')) { design.theme = 'ueber'; design.mode = 'auto'; localStorage.setItem('ub.ueber.once', '1'); } // neues Standard-Design einmal setzen
+  if (!STYLES[design.theme]) design.theme = 'ueber';
   if (design.theme !== 'klar' && !STYLES[design.theme].acc.includes(design.accent)) design.accent = STYLES[design.theme].acc[0];
+  const MODED = (t) => t === 'klar' || t === 'ueber'; // Themen mit Hell/Dunkel
 
   // „Klar“: alle Farben aus Farbton (hue), Sättigung (sat), Helligkeit (light) und Modus (hell/dunkel/auto)
   const darkQ = window.matchMedia('(prefers-color-scheme: dark)');
-  darkQ.addEventListener?.('change', () => { if (design.theme === 'klar' && design.mode === 'auto') applyDesign(); });
+  darkQ.addEventListener?.('change', () => { if (MODED(design.theme) && design.mode === 'auto') applyDesign(); });
   const CLAR = ['--bg', '--panel', '--raise', '--line', '--line2', '--text', '--muted', '--faint', '--accent-ink', '--ok', '--warn', '--bad', '--c1', '--c2', '--c3', '--c4', '--hover', '--code'];
   function klarVars() {
     const h = +design.hue, sat = +design.sat, L = (+design.light - 50) / 50; // L: -1 … +1
@@ -62,6 +64,9 @@
       const { dark, v } = klarVars();
       r.dataset.mode = dark ? 'dunkel' : 'hell';
       for (const [k, x] of Object.entries(v)) r.style.setProperty(k, x);
+    } else if (design.theme === 'ueber') {
+      r.dataset.mode = (design.mode === 'dunkel' || (design.mode === 'auto' && darkQ.matches)) ? 'dunkel' : 'hell';
+      r.style.setProperty('--accent', design.accent);
     } else {
       delete r.dataset.mode;
       r.style.setProperty('--accent', design.accent);
@@ -402,7 +407,7 @@
     }
     d.append(st);
     if (design.theme === 'klar') {
-      o.append(seg('Modus', [['hell', 'Hell'], ['dunkel', 'Dunkel'], ['auto', 'Wie Windows']], design.mode, (v) => (design.mode = v)));
+      o.append(seg('Modus', [['hell', 'Hell'], ['dunkel', 'Dunkel'], ['auto', 'Wie System']], design.mode, (v) => (design.mode = v)));
       const sw = el('div', 'opt');
       sw.append(el('span', null, 'Farbe'));
       const row = el('div', 'swatches');
@@ -435,8 +440,9 @@
       d.append(o);
       return d;
     }
+    if (design.theme === 'ueber') o.append(seg('Modus', [['hell', 'Hell'], ['dunkel', 'Dunkel'], ['auto', 'Wie System']], design.mode, (v) => (design.mode = v)));
     const acc = el('div', 'opt');
-    acc.append(el('span', null, 'Signalfarbe'));
+    acc.append(el('span', null, design.theme === 'ueber' ? 'Akzentfarbe' : 'Signalfarbe'));
     const sw = el('div', 'swatches');
     for (const c of STYLES[design.theme].acc) {
       const b = el('button', c === design.accent ? 'on' : '');
@@ -490,7 +496,13 @@
     const seen = new Set(imp.map((t) => t.raw));
     const urgent = D.todos.filter((t) => !t.done && !t.indent && t.section.startsWith('🔴') && !seen.has(t.raw))
       .map((t) => ({ rel: UBPath.todo, line: t.line, raw: t.raw, text: cleanTodo(t.text), due: '', late: false }));
-    return imp.concat(urgent);
+    const out = imp.concat(urgent);
+    // Ohne Tages-Check (fremder Vault): offene lose Todos aus der Todo-Datei
+    if (!out.length && !(D.c.important || []).length) {
+      return D.todos.filter((t) => !t.done && !t.indent && !/^\|/.test(t.text)).slice(0, 7)
+        .map((t) => ({ rel: UBPath.todo, line: t.line, raw: t.raw, text: cleanTodo(t.text), due: '', late: false }));
+    }
+    return out;
   }
 
   function activeProjects() {
@@ -498,7 +510,12 @@
     const byFocus = D.home.focus.map((f) => D.projects.find((p) => p.roadmap && p.roadmap.replace(/\.md$/, '') === f.replace(/\.md$/, ''))).filter(Boolean);
     const hoch = D.projects.filter((p) => act.has(squash(p.name)) && (p.areas || []).some((a) => a[1] === 'hoch'));
     const rest = D.projects.filter((p) => act.has(squash(p.name)));
-    return [...new Set([...byFocus, ...hoch, ...rest])].slice(0, 6);
+    const list = [...new Set([...byFocus, ...hoch, ...rest])];
+    if (!list.length) {
+      // Ohne Tages-Check: Projekte mit offenen Aufgaben, die schon begonnen sind, zuerst
+      return D.projects.filter((p) => p.open > 0).sort((a, b) => (b.done > 0) - (a.done > 0) || b.done / (b.open + b.done) - a.done / (a.open + a.done)).slice(0, 6);
+    }
+    return list.slice(0, 6);
   }
 
   function stageBar(stage) {
@@ -535,10 +552,12 @@
     const next = (p.next || '').replace(/^▶\s*(Jetzt:)?\s*/, '') || chk?.next || '';
     const nm = el('b', null, p.name);
     const nx = el('span', 'pnx' + (next ? '' : ' warn'), next ? window.UBPretty.plain(next) : 'Nächster Schritt fehlt');
-    const st = el('span', 'pst', p.stage ? (p.stage.finished ? 'fertig' : p.stage.cur + '/' + p.stage.total) : '–');
+    const all = p.open + p.done;
+    const pct = p.stage ? Math.round(((p.stage.finished ? p.stage.total : p.stage.cur - 1) / p.stage.total) * 100) : all ? Math.round((p.done / all) * 100) : 0;
+    const st = el('span', 'pst', p.stage ? (p.stage.finished ? 'fertig' : p.stage.cur + '/' + p.stage.total) : all ? `${p.done}/${all}` : '–');
     const bar = el('span', 'pbar');
     const fill = el('i');
-    fill.style.width = p.stage ? Math.round(((p.stage.finished ? p.stage.total : p.stage.cur - 1) / p.stage.total) * 100) + '%' : '0%';
+    fill.style.width = pct + '%';
     bar.append(fill);
     r.append(dot, nm, nx, bar, st);
     r.title = (area ? area[0] + ' · ' : '') + (p.stage ? 'Etappe: ' + p.stage.name : 'keine Roadmap');
@@ -599,7 +618,7 @@
     right.append(rh);
     const cards = el('div', 'trows');
     for (const p of activeProjects()) cards.append(projectRow(p));
-    if (!cards.children.length) cards.append(el('p', 'muted', 'Keine aktiven Projekte im Check-up.'));
+    if (!cards.children.length) cards.append(el('p', 'muted', 'Noch keine Projekte mit offenen Aufgaben.'));
     const all = el('a', 'linkish small', 'Alle Projekte →');
     all.addEventListener('click', go('showProjects'));
     right.append(cards, all);
@@ -949,5 +968,5 @@
     b.append(s);
   }
 
-  window.UBHome = { show: () => show(false), stop: () => clearTimeout(timer), mode: () => { if (design.theme !== 'klar') { design.theme = 'klar'; } design.mode = (document.documentElement.dataset.mode === 'dunkel') ? 'hell' : 'dunkel'; applyDesign(); if (editing) render(); return design.mode; }, design: async () => { if (!api().isActive('home')) await show(false); editing = true; drawer = 'design'; render(); } };
+  window.UBHome = { show: () => show(false), stop: () => clearTimeout(timer), mode: () => { if (!MODED(design.theme)) { design.theme = 'ueber'; } design.mode = (document.documentElement.dataset.mode === 'dunkel') ? 'hell' : 'dunkel'; applyDesign(); if (editing) render(); return design.mode; }, design: async () => { if (!api().isActive('home')) await show(false); editing = true; drawer = 'design'; render(); } };
 })();
