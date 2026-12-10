@@ -3,6 +3,7 @@ name: Build
 on:
   workflow_dispatch:
   push:
+    branches: [main] # füllt den Rust-Cache, den Tag-Builds nutzen
     tags: ["v*"]
 
 permissions:
@@ -27,6 +28,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
       - run: npm ci
       - name: Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
@@ -65,6 +69,9 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
       - run: npm ci
       - name: Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
