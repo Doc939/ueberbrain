@@ -288,6 +288,7 @@
     return sort === 'prio' ? list.map((n, i) => [n, i]).sort((a, b) => (PRANK[prioOf(a[0])] ?? 3) - (PRANK[prioOf(b[0])] ?? 3) || a[1] - b[1]).map((x) => x[0]) : list;
   }
   function areaBar(body) {
+    if (!areas().length) return; // ohne Bereiche (neuer Vault) keine Leiste
     const bar = el('div', 'bareas');
     const all = B.projects.map((p) => p.name);
     const loose = all.filter((n) => !itemsOf(n).length).length;

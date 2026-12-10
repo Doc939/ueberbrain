@@ -143,10 +143,10 @@ html[data-theme="ueber"] :is(.btn, .panel button.btn, .idea button):hover { back
 html[data-theme="ueber"] :is(.btn, .panel button.btn, .idea button):active { transform: scale(.97); }
 html[data-theme="ueber"] :is(.btn.primary, .panel button.btn.primary, button.primary) { background: var(--accent); color: #fff; box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent); }
 html[data-theme="ueber"] :is(.btn.primary, .panel button.btn.primary, button.primary):hover { background: var(--accent); color: #fff; filter: brightness(1.08); }
-html[data-theme="ueber"] :is(.idea input[type=text], .form select, .form input[type=text], .setup input, .cap input, textarea, select, input[type=text]:not(#q), input[type=search]:not(#q), input[type=url]) {
+html[data-theme="ueber"] :where(.idea input[type=text], .form select, .form input[type=text], .setup input, .cap input, textarea, select, input[type=text]:not(#q), input[type=search]:not(#q), input[type=url]) {
   background: var(--fill); border: 0; border-radius: 10px; padding: 8px 12px; color: var(--text); font-size: 14px; box-shadow: none;
 }
-html[data-theme="ueber"] :is(.cap input, textarea, select, input[type=text]:not(#q), input[type=url]):focus { outline: none; background: var(--raise); box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 32%, transparent), 0 0 0 .5px var(--accent); }
+html[data-theme="ueber"] :where(.cap input, textarea, select, input[type=text]:not(#q), input[type=url]):focus { outline: none; background: var(--raise); box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 32%, transparent), 0 0 0 .5px var(--accent); }
 html[data-theme="ueber"] .seg { background: var(--fill); border: 0; border-radius: 9px; padding: 2px; }
 html[data-theme="ueber"] .seg button { border-radius: 7px; font-size: 12.5px; font-weight: 450; padding: 4px 12px; color: var(--text); }
 html[data-theme="ueber"] .seg button.on { background: var(--raise); box-shadow: 0 1px 1px rgb(0 0 0 / .06), 0 2px 6px rgb(0 0 0 / .1), 0 0 0 .5px rgb(0 0 0 / .04); }
@@ -290,3 +290,56 @@ html[data-theme="ueber"] .prow2 > i { width: 9px; height: 9px; background: var(-
 html[data-theme="ueber"] .prow2 .pnx { font-size: 13.5px; }
 html[data-theme="ueber"] .tright > a.linkish { margin: 10px 4px 2px; font-weight: 450; font-size: 13px; }
 html[data-theme="ueber"] details.more { margin-top: 8px; }
+
+/* ---------- Projekte (Kacheln, Board) ---------- */
+html[data-theme="ueber"] .btitle h1 { font: 700 34px/1.1 var(--display) !important; letter-spacing: -.028em; }
+html[data-theme="ueber"] .btitle .muted { font-size: 13px; }
+html[data-theme="ueber"] :is(.bsearch, .bsort) { background: var(--fill); border: 0; border-radius: 10px; padding: 7px 12px; font-size: 13px; height: 34px; }
+html[data-theme="ueber"] .bsearch { width: 200px; }
+html[data-theme="ueber"] .bsearch:focus { background: var(--raise); box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 32%, transparent); }
+html[data-theme="ueber"] .bmove { background: transparent; border: 0; color: var(--muted); font-size: 12px; padding: 3px 4px; height: auto; border-radius: 7px; }
+html[data-theme="ueber"] .bmove:hover { background: var(--fill); color: var(--text); }
+html[data-theme="ueber"] .btabs { gap: 8px; }
+html[data-theme="ueber"] .btabs button { border: 0; background: var(--fill); color: var(--text); border-radius: 980px; padding: 6px 14px 6px 12px; font-size: 13px; font-weight: 450; }
+html[data-theme="ueber"] .btabs button .n { background: none; color: var(--muted); padding: 0; font-weight: 450; }
+html[data-theme="ueber"] .btabs button.on { background: var(--text); color: var(--bg); box-shadow: none; }
+html[data-theme="ueber"] .btabs button.on .n { color: color-mix(in srgb, var(--bg) 65%, transparent); }
+html[data-theme="ueber"] .bcard { border: 0; border-left: 0; border-radius: 16px; box-shadow: var(--w-shadow); padding: 16px 18px; transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+html[data-theme="ueber"] .bcard:hover { transform: translateY(-2px); box-shadow: var(--pop-shadow); }
+html[data-theme="ueber"] .bcard h4 { font: 650 17px/1.25 var(--display); letter-spacing: -.014em; }
+html[data-theme="ueber"] .bcard.idea { border-left: 0; background: var(--w-bg); box-shadow: var(--w-shadow), inset 0 0 0 1px color-mix(in srgb, var(--c4) 45%, transparent); }
+html[data-theme="ueber"] .bbar { height: 5px; background: var(--fill); margin-top: 12px; }
+html[data-theme="ueber"] .bbar i { background: var(--accent); }
+html[data-theme="ueber"] .bspark i { background: var(--accent); }
+html[data-theme="ueber"] .bspark i.z { background: var(--fill); }
+html[data-theme="ueber"] .bnext { font-size: 13.5px; }
+html[data-theme="ueber"] .bcol { background: var(--sunk); border: 0; border-radius: 18px; }
+html[data-theme="ueber"] .bch .n { background: var(--fill); }
+html[data-theme="ueber"] .bgoal { border: 0; background: color-mix(in srgb, var(--accent) 8%, var(--w-bg)); }
+
+/* ---------- Projektseite ---------- */
+html[data-theme="ueber"] #note > a.linkish:first-child { display: none; } /* Zurück steckt oben in der Leiste */
+html[data-theme="ueber"] .phead { background: none; border: 0; padding: 4px 0 0; margin: 0 0 18px; gap: 12px; }
+html[data-theme="ueber"] .phrow h1 { font: 700 34px/1.1 var(--display) !important; letter-spacing: -.028em; margin: 0 10px 0 0 !important; }
+html[data-theme="ueber"] .pgoal { font-size: 15px; gap: 10px; }
+html[data-theme="ueber"] .pgoal .rlabel { font: 600 12px/1 var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0; }
+html[data-theme="ueber"] .pseg i { height: 5px; background: var(--fill); }
+html[data-theme="ueber"] .pseg.done i, html[data-theme="ueber"] .pseg.cur i { background: var(--accent); }
+html[data-theme="ueber"] .pseg.cur i { opacity: .45; }
+html[data-theme="ueber"] .hubtool { margin-bottom: 14px; }
+html[data-theme="ueber"] .hubtool select { background: var(--fill); border: 0; border-radius: 980px; padding: 6px 12px; font-size: 13px; }
+html[data-theme="ueber"] .hubhint { border: 0; background: none; padding: 0 2px; margin: -6px 0 14px; color: var(--faint); font-size: 12.5px; }
+html[data-theme="ueber"] .hubgrid { gap: var(--gap); }
+html[data-theme="ueber"] .hb { background: var(--w-bg); border: 0; border-radius: var(--radius); box-shadow: var(--w-shadow); }
+html[data-theme="ueber"] .hbh { padding: 16px 18px 4px; }
+html[data-theme="ueber"] .hbh .wt { font: 650 16px/1.2 var(--display); }
+html[data-theme="ueber"] .hbb { padding: 6px 18px 16px; font-size: 14px; }
+html[data-theme="ueber"] .hbb > .rlabel:first-child { display: none; }
+html[data-theme="ueber"] .hub.editing .hb { box-shadow: var(--w-shadow), 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }
+html[data-theme="ueber"] .hubpal { background: var(--w-bg); border: 0; box-shadow: var(--w-shadow); border-radius: 16px; }
+html[data-theme="ueber"] .hubli { border: 0; background: var(--sunk); border-radius: 10px; }
+html[data-theme="ueber"] .hubai { border: 0; background: color-mix(in srgb, var(--accent) 7%, var(--w-bg)); box-shadow: var(--w-shadow); }
+html[data-theme="ueber"] .pnext.hubnext { font: 600 18px/1.35 var(--display); letter-spacing: -.012em; }
+html[data-theme="ueber"] .wph { border-radius: 10px; }
+html[data-theme="ueber"] .rgoal { border: 0; background: color-mix(in srgb, var(--accent) 7%, var(--w-bg)); }
+html[data-theme="ueber"] .rstep { border-radius: 9px; }

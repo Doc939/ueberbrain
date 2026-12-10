@@ -415,8 +415,10 @@
     return S.ctx.nextCard(n, S.p, S.ctx.next, S.ctx.reload);
   }
   function rWeg(b) {
-    if (S.ctx.rm && window.UBRoadmap?.path) return window.UBRoadmap.path(b, S.ctx.rm, S.ctx.reload);
-    b.append(el('p', 'muted', 'Noch keine Roadmap mit Endstand und Etappen.'));
+    if (S.ctx.rm?.phases?.length && window.UBRoadmap?.path) return window.UBRoadmap.path(b, S.ctx.rm, S.ctx.reload);
+    // Ohne Etappen: die Aufgaben des Projekts sind der Weg
+    if (S.ctx.hasTasks) return rTasks(b);
+    b.append(el('p', 'muted', 'Noch keine Etappen oder Aufgaben. Leg in TASKS.md Aufgaben an oder lass die KI eine Roadmap vorschlagen.'));
   }
   function rStand(b) {
     if (window.UBReport) return window.UBReport.render(b, S.p, { hideNext: true });
