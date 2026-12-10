@@ -39,7 +39,8 @@
 .jvaff { margin: 10px 0 2px; font-family: var(--display); font-size: 17px; line-height: 1.45; color: var(--muted); font-style: italic; max-width: 70ch; }
 .jvgoals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 .jvglab { margin-right: 4px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
-.jvgoal { padding: 3px 10px; border-radius: 999px; background: var(--fill); font-size: 12.5px; color: var(--text); }
+.jvgoal { padding: 3px 10px; border: 0; border-radius: 999px; background: var(--fill); font: inherit; font-size: 12.5px; color: var(--text); cursor: pointer; transition: background .12s; }
+.jvgoal:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .jvbusy { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .prow2.pct .pbar { flex: 0 0 160px; height: 8px; border-radius: 4px; }
 .prow2.pct .pbar i { border-radius: 4px; background: var(--accent); }

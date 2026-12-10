@@ -122,7 +122,12 @@
     if (goalsOn && P.goals?.length) {
       const g = el('div', 'jvgoals');
       g.append(el('span', 'jvglab', 'Ziele'));
-      for (const x of P.goals) g.append(el('span', 'jvgoal', x));
+      for (const x of P.goals) {
+        const b = el('button', 'jvgoal', x);
+        b.title = 'Ziele-Datei öffnen';
+        if (P.goals_file) b.addEventListener('click', () => window.UBPanels?.api?.fileLink(P.goals_file).click());
+        g.append(b);
+      }
       box.append(g);
     }
     const chips = el('div', 'jvchips');
