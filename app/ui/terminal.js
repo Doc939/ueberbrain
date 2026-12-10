@@ -1,4 +1,4 @@
-// Überbrain – KI-Terminal (Phase 16, klassische Ansicht). Leiste unten im Fenster, bleibt beim Seitenwechsel offen.
+// Ordo – KI-Terminal (Phase 16, klassische Ansicht). Leiste unten im Fenster, bleibt beim Seitenwechsel offen.
 // Reiter je KI (Claude, Codex, Gemini, Shell + eigene) mit wählbarem Ordner, Befehls-Knöpfen, „Frisch starten“,
 // Mitlesen, Übergabe (z. B. bei leerem Kontingent) und einer dauerhaften Verbrauchsleiste für alle KIs.
 (function () {
@@ -107,7 +107,7 @@
     const add = el('button', 'btn small', '+ KI');
     add.title = 'Weitere KI als Reiter hinzufügen (Name + Startbefehl)';
     add.addEventListener('click', () => { formOpen = !formOpen; drawForm(); });
-    const close = el('button', 'btn small', '×');
+    const close = el('button', 'btn small tdclose', '×');
     close.title = 'Terminal-Leiste schließen (laufende Terminals laufen weiter)';
     close.addEventListener('click', () => toggle(false));
     head.append(tabsEl, el('span', 'spacer'), add, close);
@@ -639,8 +639,37 @@
     window.addEventListener('pointerup', up);
   }
 
+  // W4: Auf der KI-Seite sitzt das Terminal fest in der Seite; sonst rechts als Leiste (gleiche Sitzung)
+  let prevOpen = null;
+  function embed(host) {
+    if (!dock) { loadProfiles(); build(); }
+    if (prevOpen === null) prevOpen = !dock.hidden;
+    host.append(dock);
+    dock.classList.add('embedded');
+    dock.hidden = false;
+    $('termBtn')?.classList.add('on');
+    requestAnimationFrame(() => fitCur());
+  }
+  function unembed() {
+    if (!dock || !dock.classList.contains('embedded')) return;
+    dock.classList.remove('embedded');
+    document.querySelector('main')?.after(dock);
+    dock.hidden = !prevOpen;
+    prevOpen = null;
+    $('termBtn')?.classList.toggle('on', !dock.hidden);
+    if (!dock.hidden) requestAnimationFrame(() => fitCur());
+  }
+  // Seite gewechselt, während das Terminal in der KI-Seite steckte → zurück an den Rand
+  new MutationObserver(() => { if (dock?.classList.contains('embedded') && !dock.isConnected) unembed(); }).observe($('note'), { childList: true, subtree: true });
+
   function toggle(on) {
     if (!dock) { loadProfiles(); build(); }
+    if (dock.classList.contains('embedded')) {
+      // auf der KI-Seite: Knopf springt nur zum Terminal
+      dock.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      requestAnimationFrame(() => cur?.term?.focus());
+      return;
+    }
     dock.hidden = on === undefined ? !dock.hidden : !on;
     $('termBtn')?.classList.toggle('on', !dock.hidden);
     localStorage.setItem(OKEY, dock.hidden ? '0' : '1');
@@ -698,5 +727,5 @@
     limits: (name) => limitsOf(usage[name] || { lines: [] }),
     gemini: () => { const u = usage.Gemini; const t = u?.day?.date === today() ? u.day : null; return t ? (window.UBLang?.lang === 'en' ? `today ${t.n} ${t.n === 1 ? 'request' : 'requests'}` : `heute ${t.n} ${t.n === 1 ? 'Anfrage' : 'Anfragen'}`) : ''; },
   };
-  window.UBTerminal = { drawStatus, usage: usageApi, toggle, openProject, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
+  window.UBTerminal = { drawStatus, usage: usageApi, toggle, openProject, embed, unembed, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
 })();

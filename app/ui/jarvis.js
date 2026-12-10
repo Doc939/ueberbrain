@@ -1,5 +1,5 @@
-// Überbrain – Jarvis-Baustein: die gemeinsamen Jarvis-Befehle als eine Zeile in der Zentrale.
-// „Merk dir …“, „Stand [Projekt]“, „Check-up“, „Inbox“, „Session-Ende …“, „Auftrag für Codex: …“ –
+// Ordo – Jarvis-Baustein: die gemeinsamen Jarvis-Befehle als eine Zeile in der Zentrale.
+// „Merk dir …“, „Stand [Projekt]“, „Check-up“, „Inbox“, „Auftrag für Codex: …“ –
 // alles andere geht als Frage an Gemini (nur lesen). Zustand liegt hier, damit Neuzeichnen nichts verliert.
 (function () {
   const invoke = window.__TAURI__.core.invoke;
@@ -10,7 +10,7 @@
   const dm = (iso) => iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' : '';
 
   // Zustand über Neuzeichnen hinweg
-  const J = { view: '', log: [], busy: '', inbox: null, rows: [], sync: null, ran: false, session: { name: '', text: '' } };
+  const J = { view: '', log: [], busy: '', inbox: null, rows: [], sync: null, ran: false, };
   let ctx = null; // { D, item, refresh, greet }
 
   function redraw() {
@@ -35,7 +35,6 @@
     [/^(?:daily\s*)?check[\s-]?up\b|^daily check\b|^übersicht$/i, () => checkup(true)],
     [/^(?:wie ist der )?stand\b(?:\s+(?:von|bei|projekt))?[:\s]*(.*?)\??$/i, (m) => stand(m[1])],
     [/^inbox(?:\s+verarbeiten)?$|^sortier/i, () => showInbox()],
-    [/^session[\s-]?ende\b[:,]?\s*(.*)$/i, (m) => { J.view = 'session'; J.session.text = m[1] || J.session.text; redraw(); }],
     [/^auftrag\s+(?:für|an)\s+(claude|codex|gemini)\b[:,]?\s*(.+)$/i, (m) => order(AG[m[1].toLowerCase()], m[2])],
   ];
   function run(text) {
@@ -109,36 +108,30 @@
     const pill = (text, cls, fn, title) => { const x = el(fn ? 'button' : 'span', 'jvpill ' + cls, text); if (fn) x.addEventListener('click', fn); if (title) x.title = title; top.append(x); };
     const overdue = (c.important || []).filter((t) => t.due && t.due < today).length;
     if (overdue) pill(`${overdue} überfällig`, 'bad');
-    const n = ctx.D.home.inbox;
-    if (n) pill(`${n} in der Inbox`, 'warn', showInbox, 'Inbox einsortieren');
     const warn = (c.warnings || []).length;
     if (warn) pill(`${warn} Hinweise`, '', () => { J.view = 'warn'; redraw(); }, 'Hinweise vom Tages-Check');
     top.append(syncInfo());
     box.append(top);
 
-    // Befehlszeile
-    const line = el('div', 'jvline');
-    const inp = el('input');
-    inp.placeholder = 'Frag Jarvis … oder: Merk dir … · Stand Knowzy · Inbox · Session-Ende · Auftrag für Codex: …';
-    inp.disabled = !!J.busy;
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const v = inp.value; inp.value = ''; run(v); } });
-    line.append(el('span', 'jvp', '›'), inp);
-    if (J.busy) line.append(el('span', 'jvbusy', J.busy));
-    box.append(line);
-
-    // Schnellknöpfe + Affirmation
+    // Ordo: Befehle laufen über das Suchfeld oben; hier nur Affirmation, Ziele und Antworten
+    if (J.busy) box.append(el('div', 'jvbusy', J.busy));
+    const P = ctx.D.personal || {};
+    const affOn = localStorage.getItem('ub.aff') !== '0', goalsOn = localStorage.getItem('ub.goals') !== '0';
+    const aff = affOn ? (P.affirmation || c.affirmation) : '';
+    if (aff) box.append(el('div', 'jvaff', '„' + aff + '“'));
+    if (goalsOn && P.goals?.length) {
+      const g = el('div', 'jvgoals');
+      g.append(el('span', 'jvglab', 'Ziele'));
+      for (const x of P.goals) g.append(el('span', 'jvgoal', x));
+      box.append(g);
+    }
     const chips = el('div', 'jvchips');
     const chip = (label, fn, on) => { const x = el('button', 'jvchip' + (on ? ' on' : ''), label); x.addEventListener('click', fn); chips.append(x); };
     const toggle = (v, fn) => () => { if (J.view === v) { J.view = ''; redraw(); } else fn(); };
-    chip('Stand', toggle('stand', () => { J.view = 'stand'; redraw(); }), J.view === 'stand');
-    chip('Inbox', toggle('inbox', showInbox), J.view === 'inbox');
-    chip('Session-Ende', toggle('session', () => { J.view = 'session'; redraw(); }), J.view === 'session');
     if (J.log.length) chip('Antworten', toggle('answer', () => { J.view = 'answer'; redraw(); }), J.view === 'answer');
-    chip('Merk dir …', () => { const q = document.getElementById('q'); q.value = 'Merk dir: '; q.focus(); }); // Phase 17: Eingabe oben in der Befehlszeile
-    if (c.affirmation) chips.append(el('span', 'spacer'), el('span', 'jvaff', '„' + c.affirmation + '“'));
-    box.append(chips);
+    if (J.log.length) box.append(chips);
 
-    const views = { stand: standView, inbox: inboxView, session: sessionView, answer: answerView, warn: warnView };
+    const views = { stand: standView, inbox: inboxView, answer: answerView, warn: warnView };
     if (views[J.view]) {
       const out = el('div', 'jvout');
       const x = el('button', 'jvclose', '×');
@@ -258,39 +251,11 @@
     ctx.refresh();
   }
 
-  // Session-Ende: Stand festhalten (STAND.md) + CHANGE-LOG-Zeile
-  function sessionView(out) {
-    const names = ctx.D.projects.map((p) => p.name);
-    if (!J.session.name) {
-      const v = (() => { try { return JSON.parse(localStorage.getItem('ub.visits')) || {}; } catch (_) { return {}; } })();
-      J.session.name = names.slice().sort((a, b) => (v[b] || '').localeCompare(v[a] || ''))[0] || '';
-    }
-    out.append(el('div', 'rlabel', 'Session-Ende · kurz festhalten, wo du stehst (Aktueller Stand + CHANGE-LOG)'));
-    const f = el('div', 'jvsess');
-    const sel = el('select');
-    for (const nm of names) { const o = el('option', null, nm); o.value = nm; sel.append(o); }
-    sel.value = J.session.name;
-    sel.addEventListener('change', () => { J.session.name = sel.value; });
-    const tx = el('input');
-    tx.placeholder = 'Was ist fertig, was kommt als Nächstes?';
-    tx.value = J.session.text;
-    tx.addEventListener('input', () => { J.session.text = tx.value; });
-    const go = () => {
-      if (!tx.value.trim()) return tx.focus();
-      work('halte fest …', async () => {
-        const r = await invoke('session_end', { name: J.session.name, date: api().today(), text: J.session.text });
-        api().toast(r);
-        say('Session-Ende ' + J.session.name, r + ': „' + J.session.text + '“');
-        J.session.text = '';
-        ctx.refresh();
-      });
-    };
-    tx.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    f.append(sel, tx, btn('Festhalten', go, 'primary'));
-    out.append(f);
-  }
-
-  window.UBJarvis = { render, run };
+  window.UBJarvis = {
+    render, run,
+    // Brief-Symbol oben: Home öffnen und Inbox zum Einsortieren zeigen
+    inbox: async () => { if (!window.UBPanels.api.isActive('home') || !ctx) await window.UBHome.show(); setTimeout(() => { showInbox(); document.getElementById('view').scrollTop = 0; }, 80); },
+  };
   // Befehlszeile oben (Phase 17): Text an Jarvis – Antwort erscheint in der Zentrale
   window.UBJarvisRun = async (text) => {
     if (!window.UBPanels.api.isActive('home') || !ctx) await window.UBHome.show();

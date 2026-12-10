@@ -1,5 +1,5 @@
-// Überbrain – Phase 14: Einrichtung (Tutorial, Prompts, Prüfung, Richtlinien, Entfernen).
-// Grundsatz: Verweise statt Umzug. Überbrain verschiebt keine Dateien; eigene Dateien nur in Ueberbrain/ (vorhandener Vault).
+// Ordo – Phase 14: Einrichtung (Tutorial, Prompts, Prüfung, Richtlinien, Entfernen).
+// Grundsatz: Verweise statt Umzug. Ordo verschiebt keine Dateien; eigene Dateien nur in Ordo/ (vorhandener Vault).
 (function () {
   const $ = (id) => document.getElementById(id);
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -76,14 +76,14 @@
   // 1 · Willkommen
   function welcome() {
     const b = frame();
-    b.append(mk('h1', null, '🧠 Willkommen im Überbrain'));
-    b.append(mk('p', null, 'Überbrain zeigt deine Notizen, Projekte, Todos und Ideen an einem Ort und lässt KIs (Claude, Codex, Gemini, ChatGPT) direkt darin mitarbeiten.'));
+    b.append(mk('h1', null, '🧠 Willkommen in Ordo'));
+    b.append(mk('p', null, 'Ordo zeigt deine Notizen, Projekte, Todos und Ideen an einem Ort und lässt KIs (Claude, Codex, Gemini, ChatGPT) direkt darin mitarbeiten.'));
     const ul = mk('ul', 'su-wlist');
     for (const t of [
       'Deine Dateien bleiben normales Markdown – lesbar in Obsidian, VS Code oder jedem Editor.',
-      'Verweise statt Umzug: Überbrain verschiebt nichts. Bei einem vorhandenen Vault legt es nur einen eigenen Ordner „Ueberbrain/“ an.',
+      'Verweise statt Umzug: Ordo verschiebt nichts. Bei einem vorhandenen Vault legt es nur einen eigenen Ordner „Ordo/“ an.',
       'Du kannst das Programm jederzeit löschen, ohne etwas zu verlieren.',
-      'Die Einrichtung macht eine KI deiner Wahl mit dir. Überbrain gibt ihr den Prompt und prüft danach, ob alles geklappt hat.',
+      'Die Einrichtung macht eine KI deiner Wahl mit dir. Ordo gibt ihr den Prompt und prüft danach, ob alles geklappt hat.',
     ]) ul.append(mk('li', null, t));
     b.append(ul);
     foot(b, null, 1, 'Los geht’s');
@@ -98,7 +98,7 @@
     const cards = mk('div', 'su-wcards');
     const pick = (kind) => { st.kind = kind; st.picked = true; cards.querySelectorAll('.su-wcard').forEach((c) => c.classList.toggle('on', c.dataset.k === kind)); path.value = kind === 'neu' ? (info.suggestion || '') : (info.vault || ''); };
     for (const [k, t, d] of [
-      ['neu', 'Neu anfangen', 'Ich habe noch nichts. Überbrain legt einen leeren Ordner mit Vorlage an.'],
+      ['neu', 'Neu anfangen', 'Ich habe noch nichts. Ordo legt einen leeren Ordner mit Vorlage an.'],
       ['uebernahme', 'Ich habe schon Notizen', 'Obsidian-Vault oder Ordner, mit dem ich schon mit KIs arbeite. Es wird nichts verschoben.'],
     ]) {
       const c = mk('div', 'su-wcard' + (st.kind === k ? ' on' : ''));
@@ -162,7 +162,7 @@
       const d = mk('details'); d.append(mk('summary', 'muted', 'Prompt ansehen'), mk('pre', 'su-wcode', text));
       box.append(d);
       box.append(mk('div', 'su-wlabel', '3 · Mit der KI durchgehen'));
-      box.append(mk('p', 'muted', 'Beantworte ihre Fragen. Wenn sie fertig ist, komm hierher zurück und klick „Prüfen“ – Überbrain prüft dann alles.'));
+      box.append(mk('p', 'muted', 'Beantworte ihre Fragen. Wenn sie fertig ist, komm hierher zurück und klick „Prüfen“ – Ordo prüft dann alles.'));
     };
     for (const a of AIS) {
       const t = mk('button', null, a.name);
@@ -186,11 +186,17 @@
     for (const c of res.checks) {
       const li = mk('li', c.ok === true ? 'ok' : c.ok === false ? 'bad' : 'info');
       li.append(mk('span', 'su-wico', c.ok === true ? '✓' : c.ok === false ? '✗' : '•'), mk('b', null, c.label), mk('span', 'muted', ' ' + c.hint));
+      if (c.label === 'Regel: Arbeit festhalten' && c.ok === false) {
+        li.append(btn('Regeln aktualisieren', true, async (e) => {
+          e.target.disabled = true;
+          try { window.UBPanels?.toast(await invoke('rules_update')); go(3); } catch (err) { e.target.disabled = false; alert(String(err)); }
+        }));
+      }
       list.append(li);
     }
-    const bad = res.checks.filter((c) => c.ok === false).map((c) => c.label);
+    const bad = res.checks.filter((c) => c.ok === false && c.label !== 'Regel: Arbeit festhalten').map((c) => c.label);
     if (bad.length) {
-      const fix = `Überbrain meldet bei der Prüfung noch offen: ${bad.join(', ')}. Bitte erledige das (gleiche Regeln wie vorher) und sag mir dann Bescheid.`;
+      const fix = `Ordo meldet bei der Prüfung noch offen: ${bad.join(', ')}. Bitte erledige das (gleiche Regeln wie vorher) und sag mir dann Bescheid.`;
       const r = mk('div', 'row');
       r.append(btn('Text für die KI kopieren', false, (e) => copy(fix, e.target)));
       b.append(mk('p', 'muted', 'Gib der KI diesen Text, dann hier „Erneut prüfen“:'), r);
@@ -238,7 +244,7 @@
   function guide() {
     const b = frame();
     b.append(mk('h1', null, 'Deine eigenen Richtlinien'));
-    b.append(mk('p', null, 'Jeder arbeitet anders. In MEINE-ARBEITSWEISE.md steht, wie du mit KIs arbeiten willst: Sprache, was sie selbst entscheiden darf, Tabus, welche KI wofür. Die Datei gehört dir und bleibt auch ohne Überbrain nutzbar.'));
+    b.append(mk('p', null, 'Jeder arbeitet anders. In MEINE-ARBEITSWEISE.md steht, wie du mit KIs arbeiten willst: Sprache, was sie selbst entscheiden darf, Tabus, welche KI wofür. Die Datei gehört dir und bleibt auch ohne Ordo nutzbar.'));
     const r = mk('div', 'row');
     r.append(btn('Richtlinien-Prompt kopieren', true, (e) => copy(st.prompts.richtlinien, e.target)));
     r.append(btn('MEINE-ARBEITSWEISE.md öffnen', false, () => open('MEINE-ARBEITSWEISE.md')));
@@ -269,13 +275,13 @@
       'Diese Einrichtung findest du jederzeit unter Design → Vault & Einrichtung.',
     ]) ul.append(mk('li', null, t));
     b.append(ul);
-    b.append(mk('div', 'su-wlabel', 'Überbrain wieder entfernen'));
+    b.append(mk('div', 'su-wlabel', 'Ordo wieder entfernen'));
     b.append(mk('p', 'muted', own
-      ? 'Programm deinstallieren, den Ordner „Ueberbrain/“ im Vault löschen und die Verweiszeile in CLAUDE.md / AGENTS.md / GEMINI.md entfernen. Deine eigenen Dateien bleiben unverändert.'
+      ? 'Programm deinstallieren, den Ordner „Ordo/“ im Vault löschen und die Verweiszeile in CLAUDE.md / AGENTS.md / GEMINI.md entfernen. Deine eigenen Dateien bleiben unverändert.'
       : 'Programm deinstallieren genügt. Der Vault ist ein normaler Ordner mit Markdown-Dateien und bleibt vollständig nutzbar.'));
     const r = mk('div', 'row');
     r.append(btn('← Zurück', false, () => go(4)));
-    if (own) r.append(btn('Anleitung öffnen', false, () => open('Ueberbrain/ENTFERNEN.md')));
+    if (own) r.append(btn('Anleitung öffnen', false, () => open('Ordo/ENTFERNEN.md')));
     r.append(btn('Zur Zentrale', true, () => { localStorage.removeItem('ub.setup.step'); window.UBPanels?.home?.(); }));
     b.append(r);
   }

@@ -1,6 +1,6 @@
 ---
 titel: Projekt · Beispiel
-ziel: Zeigen, wie eine Roadmap im Überbrain aussieht
+ziel: Zeigen, wie eine Roadmap in Ordo aussieht
 ---
 # Projekt · Beispiel
 
@@ -12,4 +12,4 @@ ziel: Zeigen, wie eine Roadmap im Überbrain aussieht
 ▶ Jetzt: Eine Aufgabe in [[Projects/Beispiel/TASKS]] abhaken.
 
 ## Verlauf
-- Projekt aus der Überbrain-Vorlage angelegt.
+- Projekt aus der Ordo-Vorlage angelegt.

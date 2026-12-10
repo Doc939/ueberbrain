@@ -128,7 +128,7 @@ body.railmini #rail:hover { width: 196px; box-shadow: 8px 0 30px rgba(0,0,0,.35)
 body.railmini #rail .rpin { color: var(--faint); }
 body:not(.railmini) .rpin { color: var(--faint); }
 
-/* ---------- Thema „Klar“ (Vorlage Rami 07.12.: helles Dashboard, weiße Karten, große Rundungen, Indigo) ----------
+/* ---------- Thema „Klar“ (Vorlage 07.12.: helles Dashboard, weiße Karten, große Rundungen, Indigo) ----------
    Farben setzt home.js aus Farbton/Sättigung/Helligkeit/Modus; hier nur Form und Schrift. */
 html[data-theme="klar"] {
   --radius: 20px; --btn-radius: 10px;

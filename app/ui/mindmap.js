@@ -1,4 +1,4 @@
-// Überbrain – Mindmap pro Idee/Projekt (Phase 7): Knoten anlegen, ziehen, auf-/zuklappen,
+// Ordo – Mindmap pro Idee/Projekt (Phase 7): Knoten anlegen, ziehen, auf-/zuklappen,
 // mit KI ausbauen (Gemini), Vorschläge annehmen/verwerfen, als Projekt starten.
 // Gespeichert wird als Markdown-Liste (Obsidian-lesbar), Aufgaben-Knoten sind "- [ ] …".
 (function () {

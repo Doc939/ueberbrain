@@ -1,4 +1,4 @@
-// Überbrain – Projekt-Hub (Phase 15): Projektseite je Projekt frei aufbauen.
+// Ordo – Projekt-Hub (Phase 15): Projektseite je Projekt frei aufbauen.
 // Freies Raster (12 Spalten, Zeilen à 40 px, Lücken erlaubt, nichts rutscht nach oben), Baukasten mit
 // benannten Gruppen, Startvorlagen, Einrichtung mit KI. Aufstellung: <hub>/Projekt-Hubs/<Name>.json.
 (function () {

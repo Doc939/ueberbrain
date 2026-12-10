@@ -260,7 +260,7 @@ fn ensure_ignored(root: &Path) {
         return;
     }
     let sep = if cur.is_empty() || cur.ends_with('\n') { "" } else { "\n" };
-    let _ = fs::write(&gi, format!("{cur}{sep}# Überbrain: Terminal-Mitschriften bleiben lokal\n{line}\n"));
+    let _ = fs::write(&gi, format!("{cur}{sep}# Ordo: Terminal-Mitschriften bleiben lokal\n{line}\n"));
 }
 
 /// Steuerzeichen (ANSI) entfernen, damit die Mitschrift lesbar bleibt.
@@ -414,10 +414,10 @@ pub fn is_login_error(text: &str) -> bool {
         .any(|p| t.contains(p))
 }
 
-/// Wo man sich neu anmeldet (außerhalb des Überbrain-Terminals).
+/// Wo man sich neu anmeldet (außerhalb von Ordo-Terminals).
 const LOGIN_PLACE: &str = if cfg!(windows) { "PowerShell (Startmenü)" } else { "Terminal-App" };
 
-/// Hinweis, wie man sich neu anmeldet (in PowerShell bzw. Terminal, nicht im Überbrain-Terminal).
+/// Hinweis, wie man sich neu anmeldet (in PowerShell bzw. Terminal, nicht in Ordo-Terminal).
 pub fn login_hint(name: &str) -> String {
     let cmd = match name {
         "Claude" => "claude auth login",
@@ -470,7 +470,7 @@ impl Log {
         }
         let body = tail(&self.text, LOG_KEEP).replace("```", "'''");
         let doc = format!(
-            "# Terminal-Mitschrift: {}\n\nVon Überbrain laufend geschrieben (neueste Ausgabe unten, ältere wird gekürzt). Nur lesen.\n\n```\n{}\n```\n",
+            "# Terminal-Mitschrift: {}\n\nVon Ordo laufend geschrieben (neueste Ausgabe unten, ältere wird gekürzt). Nur lesen.\n\n```\n{}\n```\n",
             self.name, body
         );
         let _ = crate::write_atomic(&self.path, &doc);

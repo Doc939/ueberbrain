@@ -1,4 +1,4 @@
-// Überbrain – Sprache (DE/EN). Die Oberfläche ist auf Deutsch geschrieben; bei Englisch werden
+// Ordo – Sprache (DE/EN). Die Oberfläche ist auf Deutsch geschrieben; bei Englisch werden
 // Texte, Platzhalter und Tooltips beim Erscheinen übersetzt (Wörterbuch: i18n-en.js).
 // Notiz-Inhalte, Chat und Terminal (translate="no") bleiben unberührt.
 (function () {

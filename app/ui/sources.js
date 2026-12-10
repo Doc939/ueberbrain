@@ -1,4 +1,4 @@
-// Überbrain – Quellen-Eingang (Phase 8): Links/Texte/Dateien einwerfen → holen → Gemini wertet aus
+// Ordo – Quellen-Eingang (Phase 8): Links/Texte/Dateien einwerfen → holen → Gemini wertet aus
 // → Nutzer prüft Ziel und Aktion → erst dann ablegen. Fehler werden sichtbar gemeldet, nie als Erfolg.
 (function () {
   const invoke = window.__TAURI__.core.invoke;

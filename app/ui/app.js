@@ -1,6 +1,6 @@
-// Überbrain – Oberfläche Prototyp Phase 1 (nur lesen)
+// Ordo – Oberfläche Prototyp Phase 1 (nur lesen)
 const invoke = window.__TAURI__.core.invoke;
-// Zuordnung (Phase 14): wo Todos, Ideen, Inbox und Überbrains Dateien in diesem Vault liegen
+// Zuordnung (Phase 14): wo Todos, Ideen, Inbox und Ordos Dateien in diesem Vault liegen
 window.UBPath = {
   todo: 'Hub/TODO.md', ideas: 'Hub/IDEEN.md', inbox: 'Hub/INBOX.md', projects: 'Projects', hub: 'Hub',
   get orders() { return this.hub + '/AUFTRAEGE.md'; },
@@ -20,7 +20,7 @@ let current = null;
 const nav = { cur: null, stack: [], going: false };
 // Phase 17: Hauptseiten erreicht man über die linke Leiste → dort kein Zurück.
 // Nur in Unterseiten (Projekt, Mindmap, Ziel, Notiz …) erscheint „← <vorige Seite>“.
-const TOP = { home: 'Heute', projects: 'Projekte', todos: 'Todos', ideas: 'Ideen', orders: 'KI', graph: 'Graph' };
+const TOP = { home: 'Home', projects: 'Projekte', todos: 'Todos', ideas: 'Ideen', orders: 'KI', graph: 'Graph' };
 function navName(key) {
   if (TOP[key]) return TOP[key];
   const [k, ...r] = key.split(':'); const v = r.join(':');
@@ -188,10 +188,10 @@ async function showSetup(info) {
   if (window.UBSetup) return window.UBSetup.show(info);
   noteEl.innerHTML = '';
   const w = el('div', 'setup');
-  w.append(el('h1', null, '🧠 Willkommen im Überbrain'));
+  w.append(el('h1', null, '🧠 Willkommen in Ordo'));
   w.append(el('p', null, info.vault
     ? 'Aktueller Vault: ' + info.vault + '. Du kannst einen anderen Ordner wählen oder einen neuen aus der Vorlage anlegen.'
-    : 'Überbrain zeigt einen Ordner mit Markdown-Notizen (deinen „Vault“). Leg einen neuen aus der Vorlage an oder nimm einen vorhandenen (z. B. deinen Obsidian-Ordner).'));
+    : 'Ordo zeigt einen Ordner mit Markdown-Notizen (deinen „Vault“). Leg einen neuen aus der Vorlage an oder nimm einen vorhandenen (z. B. deinen Obsidian-Ordner).'));
   const name = el('input'); name.type = 'text'; name.placeholder = 'Dein Vorname (für „wartet auf …“)'; name.value = info.name || '';
   const path = el('input'); path.type = 'text'; path.value = info.vault || info.suggestion; path.placeholder = 'Vollständiger Pfad';
   const mk = el('button', 'btn', 'Neuen Vault aus Vorlage anlegen');

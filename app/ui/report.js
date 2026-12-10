@@ -1,4 +1,4 @@
-// Überbrain – Wiedereinstieg-Bericht + „Aktueller Stand“ (Phase 10) oben auf der Projektseite.
+// Ordo – Wiedereinstieg-Bericht + „Aktueller Stand“ (Phase 10) oben auf der Projektseite.
 // Feste Daten seit dem letzten Besuch kommen sofort (project_digest); die KI-Zusammenfassung (project_report)
 // startet von selbst nach ≥ 3 Tagen Pause oder beim ersten Besuch, sonst auf Knopfdruck. Ergebnis wird gemerkt.
 (function () {

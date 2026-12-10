@@ -1,6 +1,6 @@
 # START HERE – Regeln für alle KIs
 
-Dieser Ordner ist das **Zweite Gehirn** von {{NAME}}: Notizen, Ideen, Projekte, Todos und Aufträge an KIs als einfache Markdown-Dateien. Das Programm **Überbrain** zeigt und verknüpft sie. Claude, Codex, Gemini, ChatGPT und andere KIs arbeiten direkt in diesen Dateien.
+Dieser Ordner ist das **Zweite Gehirn** von {{NAME}}: Notizen, Ideen, Projekte, Todos und Aufträge an KIs als einfache Markdown-Dateien. Das Programm **Ordo** zeigt und verknüpft sie. Claude, Codex, Gemini, ChatGPT und andere KIs arbeiten direkt in diesen Dateien.
 
 ## Wo was liegt
 | Was | Datei / Ordner |
@@ -14,7 +14,7 @@ Dieser Ordner ist das **Zweite Gehirn** von {{NAME}}: Notizen, Ideen, Projekte, 
 
 Persönliche Regeln von {{NAME}} stehen in [[MEINE-ARBEITSWEISE]]. Sie gehen vor.
 
-## Formate (bitte genau so, das Überbrain liest sie)
+## Formate (bitte genau so, Ordo liest sie)
 - Todo: `- [ ] Text` · erledigt: `- [x] Text ✅ JJJJ-MM-TT`
 - Idee: `- Text #thema (von <wer>, TT.MM.)`
 - Auftrag: `- [ ] **Claude**: Text (von <wer>, TT.MM.)` – ebenso **Codex**, **Gemini**
@@ -31,4 +31,10 @@ Persönliche Regeln von {{NAME}} stehen in [[MEINE-ARBEITSWEISE]]. Sie gehen vor
 ## Neue Sitzung (jede KI)
 1. Diese Datei lesen.
 2. In [[Hub/AUFTRAEGE]] nach offenen Aufträgen für dich schauen und fragen: „Offener Auftrag: … – soll ich das machen?“
-3. Nach der Arbeit: Todos/Roadmap des Projekts nachziehen.
+3. Nach der Arbeit: siehe unten, „Nach jeder Arbeit“.
+
+## Nach jeder Arbeit (automatisch, ohne Nachfrage) <!-- ordo:festhalten -->
+1. Erledigte Todos und Roadmap-Schritte abhaken (`✅ JJJJ-MM-TT`), `▶ Jetzt:` auf den nächsten Schritt setzen.
+2. `STAND.md` im Projektordner aktualisieren: Wo stehen wir, was ist offen, nächster Schritt (3–5 Zeilen).
+3. Eine Zeile ans Protokoll anhängen (`CHANGE-LOG.md`): `JJJJ-MM-TT · <KI> · <Projekt> · <was gemacht>`.
+4. Unfertige Arbeit: in `STAND.md` unter „Übergabe“ kurz notieren, was die nächste KI wissen muss.

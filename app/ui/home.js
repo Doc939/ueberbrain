@@ -1,4 +1,4 @@
-// Überbrain – Zentrale als Baukasten: Bausteine ziehen, Breite ändern, Ansicht wechseln, hinzufügen, entfernen.
+// Ordo – Zentrale als Baukasten: Bausteine ziehen, Breite ändern, Ansicht wechseln, hinzufügen, entfernen.
 // Layout und Design werden im Programm gemerkt (localStorage), nicht im Vault.
 (function () {
   const invoke = window.__TAURI__.core.invoke;
@@ -9,7 +9,7 @@
   // ---------- Design (Theme, Akzent, Dichte) ----------
   // Stile nach echten Vorbildern; pv = Vorschau [Hintergrund, Karte, Text]
   const STYLES = {
-    ueber: { name: 'Überbrain', insp: 'Standard · hell/dunkel · Akzentfarbe', pv: ['#f5f5f7', '#ffffff', '#1d1d1f'], acc: ['#0071e3', '#7d5bed', '#e5457a', '#ff6b35', '#f2a900', '#2fa84f', '#1a9fb8', '#8e8e93'] },
+    ueber: { name: 'Ordo', insp: 'Standard · hell/dunkel · Akzentfarbe', pv: ['#f5f5f7', '#ffffff', '#1d1d1f'], acc: ['#0071e3', '#7d5bed', '#e5457a', '#ff6b35', '#f2a900', '#2fa84f', '#1a9fb8', '#8e8e93'] },
     klar: { name: 'Klar', insp: 'hell/dunkel · Farbe frei wählbar', pv: ['#f3f4f8', '#ffffff', '#1d1b2e'], acc: ['#5b45f0', '#2f7fe0', '#1fa59a', '#2e9e5b', '#e8782a', '#d6457a'], hues: [248, 214, 175, 145, 25, 335] },
     kanagawa: { name: 'Kanagawa', insp: 'Hokusai · Die große Welle', pv: ['#1f1f28', '#2a2a37', '#dcd7ba'], acc: ['#7e9cd8', '#98bb6c', '#d27e99', '#e6c384', '#ffa066'] },
     moon: { name: 'Rosé Pine Moon', insp: 'gedämpft, dunkel', pv: ['#232136', '#2a273f', '#e0def4'], acc: ['#c4a7e7', '#9ccfd8', '#ea9a97', '#f6c177', '#eb6f92'] },
@@ -128,11 +128,12 @@
   // ---------- Daten ----------
   let D = null, sig = '', timer = null, editing = false, drawer = null, busy = false, wrapEl = null, gridEl = null;
   async function fetchAll() {
-    const [home, projects, orders, todos, ideas] = await Promise.all([
+    const [home, projects, orders, todos, ideas, personal] = await Promise.all([
       invoke('home'), invoke('projects'), invoke('orders'),
       window.UBLoadLayout().then(() => invoke('tasks', { rel: UBPath.todo })).catch(() => []), invoke('ideas').catch(() => []),
+      invoke('personal').catch(() => null),
     ]);
-    return { home, projects, orders, todos, ideas, c: home.checkup || {} };
+    return { home, projects, orders, todos, ideas, personal, c: home.checkup || {} };
   }
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -155,12 +156,12 @@
     try { data = await fetchAll(); } catch (e) { err = e; }
     if (polling && !api().isActive('home')) return;
     const typing = $('note').contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
-    const s = err ? String(err) : JSON.stringify([data.c, data.home.focus, data.home.inbox, data.home.inbox_items, data.home.recent.map((r) => r.path), data.projects, data.orders, data.todos, data.ideas]);
+    const s = err ? String(err) : JSON.stringify([data.c, data.home.focus, data.home.inbox, data.home.inbox_items, data.home.recent.map((r) => r.path), data.projects, data.orders, data.todos, data.ideas, data.personal, localStorage.getItem('ub.aff'), localStorage.getItem('ub.goals'), localStorage.getItem('ub.projStyle')]);
     if (polling && (s === sig || typing)) { D = data || D; return schedule(); }
     sig = s;
     D = data;
     const scroll = $('view').scrollTop;
-    const w = api().begin('home', 'Zentrale');
+    const w = api().begin('home', 'Home');
     wrapEl = el('div', 'dashwrap');
     w.append(wrapEl);
     if (err) { wrapEl.append(el('p', 'err', 'Fehler: ' + err)); return; }
@@ -475,7 +476,8 @@
       const h = el('div', 'g-big');
       h.append(document.createTextNode(greetWord() + ', '), el('em', null, D.home.owner), document.createTextNode('.'));
       b.append(el('div', 'g-meta', date.toUpperCase() + (c.displayTime ? '  ·  TAGES-CHECK ' + c.displayTime : '')), h);
-      if (c.affirmation) b.append(el('div', 'g-aff', c.affirmation));
+      const aff = localStorage.getItem('ub.aff') !== '0' ? (D.personal?.affirmation || c.affirmation) : '';
+      if (aff) b.append(el('div', 'g-aff', aff));
     } else {
       b.append(el('div', 'g-small', `${greetWord()}, ${D.home.owner}`), el('div', 'g-meta', date));
     }
@@ -560,7 +562,9 @@
     const nx = el('span', 'pnx' + (next ? '' : ' warn'), next ? window.UBPretty.plain(next) : 'Nächster Schritt fehlt');
     const all = p.open + p.done;
     const pct = p.stage ? Math.round(((p.stage.finished ? p.stage.total : p.stage.cur - 1) / p.stage.total) * 100) : all ? Math.round((p.done / all) * 100) : 0;
-    const st = el('span', 'pst', p.stage ? (p.stage.finished ? 'fertig' : p.stage.cur + '/' + p.stage.total) : all ? `${p.done}/${all}` : '–');
+    const pctMode = localStorage.getItem('ub.projStyle') === 'prozent';
+    if (pctMode) r.classList.add('pct');
+    const st = el('span', 'pst', pctMode ? pct + ' %' : p.stage ? (p.stage.finished ? 'fertig' : p.stage.cur + '/' + p.stage.total) : all ? `${p.done}/${all}` : '–');
     const bar = el('span', 'pbar');
     const fill = el('i');
     fill.style.width = pct + '%';
@@ -974,5 +978,9 @@
     b.append(s);
   }
 
-  window.UBHome = { show: () => show(false), stop: () => clearTimeout(timer), mode: () => { if (!MODED(design.theme)) { design.theme = 'ueber'; } design.mode = (document.documentElement.dataset.mode === 'dunkel') ? 'hell' : 'dunkel'; applyDesign(); if (editing) render(); return design.mode; }, design: async () => { if (!api().isActive('home')) await show(false); editing = true; drawer = 'design'; render(); } };
+  window.UBHome = { show: () => show(false), stop: () => clearTimeout(timer),
+    setMode: (v) => { if (!MODED(design.theme)) design.theme = 'ueber'; design.mode = v; applyDesign(); },
+    getMode: () => design.mode,
+    refresh: () => { sig = ''; if (api().isActive('home')) show(false); },
+    mode: () => { if (!MODED(design.theme)) { design.theme = 'ueber'; } design.mode = (document.documentElement.dataset.mode === 'dunkel') ? 'hell' : 'dunkel'; applyDesign(); if (editing) render(); return design.mode; }, design: async () => { if (!api().isActive('home')) await show(false); editing = true; drawer = 'design'; render(); } };
 })();

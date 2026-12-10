@@ -1,4 +1,4 @@
-// Überbrain – Phase 3: Projekte, Todos, Ideen (erster Schreibzugriff)
+// Ordo – Phase 3: Projekte, Todos, Ideen (erster Schreibzugriff)
 (function () {
   const invoke = window.__TAURI__.core.invoke;
   const $ = (id) => document.getElementById(id);
@@ -40,6 +40,7 @@
     setActive(name);
     crumb.textContent = title;
     blEl.hidden = true;
+    if (name !== 'orders') window.UBTerminal?.unembed?.();
     noteEl.innerHTML = '';
     $('view').scrollTop = 0;
     const wrap = el('div', 'panel');
@@ -193,8 +194,7 @@
         window.UBMindmap.show(rel, { panel: 'projects', back: () => showProject(name), backLabel: p.name });
       } catch (e) { toast(String(e), true); }
     });
-    const se = el('button', 'btn', 'Session-Ende');
-    row.append(mm, se);
+    row.append(mm);
     head.append(row);
     const goal = rm?.goal || p.stage?.goal || '';
     if (goal) {
@@ -215,22 +215,6 @@
       });
       head.append(segs);
     }
-    // Session-Ende direkt hier: Stand + CHANGE-LOG
-    const sf = el('div', 'standform psession');
-    sf.hidden = true;
-    const si = el('input');
-    si.placeholder = 'Session-Ende: Was ist fertig, was kommt als Nächstes?';
-    const sok = el('button', 'btn primary', 'Festhalten');
-    const saveSession = async () => {
-      if (!si.value.trim()) return si.focus();
-      sok.disabled = true;
-      try { toast(await invoke('session_end', { name: p.name, date: today(), text: si.value })); showProject(name); } catch (e) { sok.disabled = false; toast(String(e), true); }
-    };
-    sok.addEventListener('click', saveSession);
-    si.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveSession(); });
-    sf.append(si, sok);
-    se.addEventListener('click', () => { sf.hidden = !sf.hidden; if (!sf.hidden) si.focus(); });
-    head.append(sf);
     w.append(head);
 
     // ---- Projekt-Hub (Phase 15): frei aufgebaute Bausteine je Projekt ----
@@ -246,45 +230,114 @@
     });
   }
 
-  // ---------- Ideen ----------
+  // ---------- Ideen (W2): Pinnwand mit Filtern nach Abschnitt, Suche, Karten | Liste ----------
+  let ideaFilter = 'Alle', ideaQuery = '';
+  function ideaParts(idea) {
+    let raw = idea.text.replace(/ → Projekt \[\[[^\]]+\]\] \(\d{4}-\d{2}-\d{2}\)$/, '').replace(/ · \[\[Hub\/Mindmaps\/[^\]]+\]\]/, '');
+    const src = raw.match(/\(von ([^,)]+)(?:,\s*(\d{1,2})\.(\d{1,2})\.(\d{4})?)?[^)]*\)\s*$/);
+    raw = raw.replace(/\s*\(von [^)]*\)\s*$/, '');
+    const tags = [...raw.matchAll(/(^|\s)#([\p{L}\d-]+)/gu)].map((m) => m[2]);
+    raw = raw.replace(/(^|\s)#[\p{L}\d-]+/gu, '').trim();
+    const plain = window.UBPretty ? window.UBPretty.plain(raw) : raw;
+    const isProj = !!idea.project || /^→\s*Projekt/.test(plain);
+    const cut = plain.search(/:\s|\s[—–]\s/);
+    let title = cut > 0 && cut <= 60 ? plain.slice(0, cut) : plain;
+    let body = cut > 0 && cut <= 60 ? plain.slice(cut).replace(/^(:\s|\s[—–]\s)/, '') : '';
+    title = title.replace(/^→\s*/, '');
+    let when = null;
+    if (src && src[2]) {
+      const now = new Date();
+      when = new Date(+(src[4] || now.getFullYear()), +src[3] - 1, +src[2]);
+      if (!src[4] && when > now) when.setFullYear(now.getFullYear() - 1);
+    }
+    return { title, body, tags, who: src ? src[1].trim() : '', date: src && src[2] ? `${src[2].padStart(2, '0')}.${src[3].padStart(2, '0')}.` : '', fresh: when && (Date.now() - when) / 86400000 < 7, isProj, full: plain };
+  }
+
   async function showIdeas() {
     window.UBNav?.enter('ideas', () => showIdeas());
-    const w = begin('ideas', 'Ideen – ' + UBPath.ideas);
-    w.append(el('h1', null, 'Ideen'));
-    const tools = el('div', 'tools');
-    tools.append(fileLink(UBPath.ideas, 'Datei öffnen'));
-    w.append(tools);
+    const w = begin('ideas', 'Ideen');
+    const head = el('div', 'ihead');
+    const ht = el('div');
+    ht.append(el('h1', null, 'Ideen'), el('p', 'isub', 'Hier sammelst du alles, was noch kein Projekt ist. Aus jeder Idee wird mit einem Klick eine Mindmap oder ein Projekt.'));
+    const viewSeg = el('div', 'iseg');
+    const mode = localStorage.getItem('ub.ideas.view') || 'karten';
+    for (const [k, t] of [['karten', 'Karten'], ['liste', 'Liste']]) {
+      const x = el('button', mode === k ? 'on' : '', t);
+      x.addEventListener('click', () => { localStorage.setItem('ub.ideas.view', k); showIdeas(); });
+      viewSeg.append(x);
+    }
+    head.append(ht, el('span', 'spacer'), viewSeg);
+    w.append(head);
     let list;
     try { list = await invoke('ideas'); } catch (e) { w.append(el('p', 'err', 'Fehler: ' + e)); return; }
-    tools.prepend(el('span', null, `${list.length} Ideen`));
-    let section = null;
-    for (const idea of list) {
-      if (idea.section !== section) { section = idea.section; w.append(el('div', 'sec', section)); }
-      const box = el('div', 'idea');
-      const itx = el('div');
-      const raw = idea.text.replace(/ → Projekt \[\[[^\]]+\]\] \(\d{4}-\d{2}-\d{2}\)$/, '').replace(/ · \[\[Hub\/Mindmaps\/[^\]]+\]\]/, '');
-      if (window.UBPretty) window.UBPretty.into(itx, raw); else itx.textContent = raw;
-      box.append(itx);
-      const row = el('div', 'row');
-      const mm = el('button', null, idea.raw.includes('[[' + UBPath.mindmaps + '/') ? '🧭 Mindmap öffnen' : '🧭 Mindmap');
-      mm.title = 'Idee als Mindmap ausarbeiten, mit KI ausbauen, dann als Projekt starten';
-      mm.addEventListener('click', async () => {
-        try {
-          const rel = await invoke('idea_mindmap', { line: idea.line, raw: idea.raw });
-          window.UBMindmap.show(rel, { panel: 'ideas', back: showIdeas, backLabel: 'Ideen' });
-        } catch (e) { toast(String(e), true); }
-      });
-      row.append(mm);
-      if (idea.project) {
-        row.append(fileLink(idea.project + '.md', '→ Projekt öffnen'));
-      } else {
-        const btn = el('button', null, '→ Projekt machen');
-        btn.addEventListener('click', () => askName(idea, row));
-        row.append(btn);
-      }
-      box.append(row);
-      w.append(box);
+    const items = list.map((idea) => ({ idea, ...ideaParts(idea) }));
+    const sections = ['Alle', ...new Set(items.map((x) => x.idea.section).filter(Boolean))];
+    if (!sections.includes(ideaFilter)) ideaFilter = 'Alle';
+    const bar = el('div', 'ibar');
+    for (const sec of sections) {
+      const n = sec === 'Alle' ? items.length : items.filter((x) => x.idea.section === sec).length;
+      const p = el('button', 'ipill' + (sec === ideaFilter ? ' on' : ''));
+      p.append(document.createTextNode(sec + ' '), el('b', null, String(n)));
+      p.addEventListener('click', () => { ideaFilter = sec; showIdeas(); });
+      bar.append(p);
     }
+    const q = el('input', 'isearch');
+    q.type = 'search';
+    q.placeholder = 'Ideen durchsuchen …';
+    q.value = ideaQuery;
+    bar.append(el('span', 'spacer'), q, fileLink(UBPath.ideas, 'Datei öffnen'));
+    w.append(bar);
+    const grid = el('div', mode === 'liste' ? 'ilist' : 'igrid');
+    w.append(grid);
+    const draw = () => {
+      grid.innerHTML = '';
+      const ql = ideaQuery.toLowerCase();
+      const shown = items.filter((x) => (ideaFilter === 'Alle' || x.idea.section === ideaFilter) && (!ql || x.full.toLowerCase().includes(ql)))
+        .sort((a, b) => a.isProj - b.isProj);
+      if (!shown.length) {
+        grid.append(el('p', 'muted iempty', items.length ? 'Keine Idee passt zum Filter.' : 'Noch keine Ideen. Schreib oben ins Suchfeld „Merk dir: …“ und sortier es aus der Inbox hierher – oder trag sie direkt in die Ideen-Datei ein.'));
+        return;
+      }
+      for (const x of shown) grid.append(ideaCard(x));
+    };
+    q.addEventListener('input', () => { ideaQuery = q.value; draw(); });
+    draw();
+  }
+
+  function ideaCard(x) {
+    const { idea } = x;
+    const c = el('div', 'icard' + (x.isProj ? ' isproj' : ''));
+    const h = el('div', 'ictitle', x.title);
+    const body = el('div', 'icbody', x.body);
+    const meta = el('div', 'icmeta');
+    if (x.isProj) meta.append(el('span', 'ictag proj', 'Projekt'));
+    if (x.fresh) meta.append(el('span', 'ictag new', 'neu'));
+    for (const t of x.tags) meta.append(el('span', 'ictag', '#' + t));
+    if (x.who || x.date) meta.append(el('span', 'icsrc', [x.who, x.date].filter(Boolean).join(' · ')));
+    const acts = el('div', 'icacts');
+    const mm = el('button', 'btn small', idea.raw.includes('[[' + UBPath.mindmaps + '/') ? 'Mindmap öffnen' : 'Mindmap');
+    mm.title = 'Idee als Mindmap ausarbeiten, mit KI ausbauen, dann als Projekt starten';
+    mm.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        const rel = await invoke('idea_mindmap', { line: idea.line, raw: idea.raw });
+        window.UBMindmap.show(rel, { panel: 'ideas', back: showIdeas, backLabel: 'Ideen' });
+      } catch (err) { toast(String(err), true); }
+    });
+    acts.append(mm);
+    if (idea.project) {
+      const o = fileLink(idea.project + '.md', 'Projekt öffnen →');
+      o.addEventListener('click', (e) => e.stopPropagation());
+      acts.append(o);
+    } else if (!x.isProj) {
+      const pb = el('button', 'btn small primary', 'Projekt machen');
+      pb.addEventListener('click', (e) => { e.stopPropagation(); c.classList.add('open'); askName(idea, acts); });
+      acts.append(pb);
+    }
+    c.append(h, body, meta, acts);
+    c.title = 'Klick: ganze Idee zeigen';
+    c.addEventListener('click', (e) => { if (!e.target.closest('input,button,a')) c.classList.toggle('open'); });
+    return c;
   }
 
   function askName(idea, row) {
@@ -380,9 +433,62 @@
   }
 
   // Frage einer KI beantworten (Projektseite + Cockpit)
+  // W1: „Worum geht's?“ klappt den Zusammenhang schlicht unter der Frage auf
+  function orderContext(o) {
+    const full = o.text || '';
+    const what = window.UBPretty.plain(full.replace(/\s*—\s*wartet auf.*$/, '').replace(/\s*\(Frage:[^)]*\)/g, '').replace(/\s*\(von [^)]*\)/g, '').replace(/\*\*/g, '').trim());
+    const qa = [...full.matchAll(/\(Frage:\s*([^)]*?)\s*·\s*Antwort von ([^:]+):\s*([^)]*)\)/g)].map((m) => ({ q: m[1], who: m[2], a: m[3] }));
+    return { what, qa };
+  }
+  function contextPanel(o, host) {
+    const { what, qa } = orderContext(o);
+    const c = el('div', 'pctx');
+    c.append(el('div', 'rlabel', 'Worum es geht'), el('p', null, what || '–'));
+    const links = el('div', 'pctxl');
+    c.append(links);
+    invoke('projects').then((ps) => {
+      const low = what.toLowerCase();
+      const p = ps.filter((x) => low.includes(x.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0];
+      if (p) { const a = el('a', 'linkish', 'Projekt ' + p.name + ' öffnen →'); a.addEventListener('click', () => showProject(p.name)); links.prepend(a); }
+    }).catch(() => {});
+    invoke('orders').then((v) => {
+      const r = v.runs.filter((x) => x.order === o.raw || x.order.includes(o.text.slice(0, 40))).pop();
+      if (r) links.append(fileLink(r.log, 'Letzte Ausgabe der KI'));
+    }).catch(() => {});
+    if (qa.length) {
+      c.append(el('div', 'rlabel', 'Bisher'));
+      for (const x of qa) {
+        const d = el('div', 'pctxqa');
+        d.append(el('div', 'small muted', 'Frage: ' + x.q), el('div', 'small', x.who + ': ' + x.a));
+        c.append(d);
+      }
+    }
+    const chat = el('a', 'linkish', 'Im Chat nachfragen');
+    chat.title = 'Öffnet das Terminal mit ' + o.agent + ' und kopiert Auftrag + Frage, zum Einfügen mit Strg+V';
+    chat.addEventListener('click', async () => {
+      const msg = `Zum Auftrag „${what}“ fragst du mich: „${o.waiting}“. Erklär mir kurz, worum es genau geht und was du empfiehlst, bevor ich antworte.`;
+      try { await navigator.clipboard.writeText(msg); } catch (_) {}
+      window.UBTerminal?.open(o.agent);
+      toast('Frage kopiert – im Chat mit Strg+V einfügen');
+    });
+    links.append(chat);
+    host.append(c);
+    return c;
+  }
+
   function waitBox(host, o, reload) {
     const box = el('div', 'pwait');
-    box.append(el('div', 'small', `❓ ${o.agent} wartet auf dich:`), el('div', 'pwq', o.waiting));
+    const top = el('div', 'pwtop');
+    const more = el('button', 'pwmore', 'Worum geht’s?');
+    let ctxEl = null;
+    more.addEventListener('click', () => {
+      if (ctxEl) { ctxEl.remove(); ctxEl = null; more.classList.remove('on'); return; }
+      ctxEl = contextPanel(o, el('div'));
+      top.after(ctxEl);
+      more.classList.add('on');
+    });
+    top.append(el('span', 'small', `${o.agent} wartet auf dich`), el('span', 'spacer'), more);
+    box.append(top, el('div', 'pwq', o.waiting));
     const f = el('div', 'standform');
     const i = el('input');
     i.placeholder = 'Deine Antwort (z. B. „Ja, freigegeben“ oder eine Entscheidung)';
@@ -458,7 +564,7 @@
     try { data = await invoke('orders'); } catch (e) { err = e; }
     if (polling && !isActive('orders')) return;
     const sig = err ? '' : JSON.stringify(data);
-    const typing = noteEl.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+    const typing = noteEl.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (polling && (sig === lastSig || typing)) {
       if (!err && data.runs.some((r) => r.status === 'läuft')) pollTimer = setTimeout(() => showOrders(true, true), 4000);
       return; // nichts geändert (oder du tippst gerade): nicht neu zeichnen
@@ -466,10 +572,7 @@
     lastSig = sig;
     const w = begin('orders', 'KI – Verbrauch und Aufträge');
     const kh = el('div', 'kihead');
-    const chatBtn = el('button', 'btn primary', 'Chat / Terminal öffnen');
-    chatBtn.title = 'Öffnet Chat und Terminal rechts (Strg+Ö)';
-    chatBtn.addEventListener('click', () => window.UBTerminal?.toggle(true));
-    kh.append(el('h1', null, 'KI'), el('span', 'spacer'), chatBtn);
+    kh.append(el('h1', null, 'KI'));
     w.append(kh);
     if (window.UBTerminal?.drawStatus) {
       w.append(el('div', 'kisub', 'Verbrauch'));
@@ -551,15 +654,23 @@
       }
     }
 
-    // Erledigt (die letzten 10)
+    // W4: Terminal fest in der Seite (offen), darunter „Erledigt“ zum Aufklappen
+    w.append(el('div', 'kisub', 'Terminal'));
+    const th = el('div', 'kiterm');
+    w.append(th);
+    window.UBTerminal?.embed(th);
     const done = data.orders.filter((o) => o.done);
     if (done.length) {
-      w.append(el('div', 'sec', `Erledigt (${done.length})`));
-      for (const o of done.slice(0, 10)) {
+      const det = el('details', 'kidone');
+      det.open = sessionStorage.getItem('ub.kidone') === '1';
+      det.addEventListener('toggle', () => sessionStorage.setItem('ub.kidone', det.open ? '1' : '0'));
+      det.append(el('summary', null, `Erledigt · ${done.length}`));
+      for (const o of done.slice(0, 20)) {
         const d = el('div', 'task done');
         d.append(el('span', 'agent ' + o.agent, o.agent), el('span', 'tt', o.text));
-        w.append(d);
+        det.append(d);
       }
+      w.append(det);
     }
     const foot = el('p');
     foot.append(fileLink(UBPath.orders, 'Datei öffnen'));

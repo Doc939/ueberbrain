@@ -1,4 +1,4 @@
-// Überbrain – Projekte-Board (Phase 9): Spalten Idee → Aktiv → Pausiert → Fertig zum Ziehen,
+// Ordo – Projekte-Board (Phase 9): Spalten Idee → Aktiv → Pausiert → Fertig zum Ziehen,
 // Karten mit Daten, Aktivität (Heatmap), Netz (Projekt-Graph), Karten; Suche + Sortierung.
 // Spalten werden in Hub/PROJEKT-BOARD.md gespeichert; Ideen-Mindmaps lassen sich als Projekt ins Board ziehen.
 (function () {

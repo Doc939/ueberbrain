@@ -1,7 +1,7 @@
 [package]
 name = "ueberbrain"
-version = "0.2.0"
-description = "Überbrain – Zentrale für deinen KI-Vault"
+version = "0.3.0"
+description = "Ordo – Your AI Workspace"
 edition = "2021"
 
 [build-dependencies]

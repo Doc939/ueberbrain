@@ -1,4 +1,4 @@
-// Überbrain – Roadmap-Ansicht (Phase 10): fester Endstand + grobe Etappen, Fortschritt = Etappe x von y.
+// Ordo – Roadmap-Ansicht (Phase 10): fester Endstand + grobe Etappen, Fortschritt = Etappe x von y.
 // Liest die Roadmap-Datei (Privat/Roadmap/…) über `roadmap`; Schritte werden in der Originaldatei abgehakt.
 (function () {
   const invoke = window.__TAURI__.core.invoke;

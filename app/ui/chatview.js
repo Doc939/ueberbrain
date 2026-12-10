@@ -1,4 +1,4 @@
-// Überbrain – KI-Terminal, Ansicht „Modern“ (Phase 16): Chat wie in den Apps für Claude, Codex, Gemini.
+// Ordo – KI-Terminal, Ansicht „Modern“ (Phase 16): Chat wie in den Apps für Claude, Codex, Gemini.
 // Jede Nachricht = eine Runde über die JSON-Ausgabe der CLI (Rust chat_turn), Sitzung wird fortgesetzt.
 // Werkzeuge als Karten, Freigaben als Knöpfe, Verbrauch/Kontext nach jeder Antwort. Wird von terminal.js genutzt.
 (function () {

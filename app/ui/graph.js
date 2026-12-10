@@ -1,4 +1,4 @@
-// Überbrain – Graph aller Verknüpfungen (Canvas, einfaches Kraft-Layout, ohne Bibliothek)
+// Ordo – Graph aller Verknüpfungen (Canvas, einfaches Kraft-Layout, ohne Bibliothek)
 (function () {
   const invoke = window.__TAURI__.core.invoke;
   const COLORS = ['#8ab4ff', '#f2a65a', '#7fd19b', '#e58bd1', '#e6d36a', '#7ad3d8', '#c49bff', '#ff8a8a', '#a0c46b', '#d9a57e', '#9fb0c8'];
