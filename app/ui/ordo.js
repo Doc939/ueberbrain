@@ -304,6 +304,12 @@
     b.append(el('span', null, `Ordo ${v} ist da.`), go, later);
     document.body.append(b);
   }
+  // Nach einem Update einmal bestätigen, dass die neue Version läuft
+  window.__TAURI__?.app?.getVersion().then((v) => {
+    const last = LS.get('ub.lastVer', '');
+    if (last !== v && (last || LS.get('ub.tour', ''))) setTimeout(() => toast(`Ordo wurde auf ${v} aktualisiert ✓`), 1800);
+    LS.set('ub.lastVer', v);
+  }).catch(() => {});
   setTimeout(() => { if (LS.get('ub.upd', '1') !== '0') checkUpdate(false); }, 5000);
   window.UBUpdate = { check: () => checkUpdate(true) };
 
