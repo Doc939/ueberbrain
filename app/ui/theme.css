@@ -318,7 +318,7 @@ html[data-theme="ueber"] .bch .n { background: var(--fill); }
 html[data-theme="ueber"] .bgoal { border: 0; background: color-mix(in srgb, var(--accent) 8%, var(--w-bg)); }
 
 /* ---------- Projektseite ---------- */
-html[data-theme="ueber"] #note > a.linkish:first-child { display: none; } /* Zurück steckt oben in der Leiste */
+html[data-theme="ueber"] #note > .panel > a.linkish:first-child { display: none; } /* Zurück steckt oben in der Leiste */
 html[data-theme="ueber"] .phead { background: none; border: 0; padding: 4px 0 0; margin: 0 0 18px; gap: 12px; }
 html[data-theme="ueber"] .phrow h1 { font: 700 34px/1.1 var(--display) !important; letter-spacing: -.028em; margin: 0 10px 0 0 !important; }
 html[data-theme="ueber"] .pgoal { font-size: 15px; gap: 10px; }

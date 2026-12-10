@@ -2,10 +2,23 @@
 
 Überbrain ist eine kostenlose Desktop-App, in der du alle Projekte, Ideen, Todos und Notizen als normale Markdown-Dateien an einem Ort siehst, ähnlich wie in Obsidian. Der Unterschied: Claude, Codex und Gemini arbeiten nach festen Regeln direkt in diesem Vault mit. Sie bekommen Aufträge, übergeben Arbeit aneinander und prüfen sich gegenseitig. Dabei durchläuft eine Sache den ganzen Weg von der Quelle über Idee und Mindmap bis zum fertigen Projekt. Alles läuft lokal, ohne Server und ohne eigene KI-Kosten, weil jeder seine eigenen Abos nutzt.
 
-- Vault-Ansicht mit Baum, Markdown, `[[Links]]`, Rückverweisen und Graph
-- Projekte, Todos, Ideen, Mindmaps, Roadmaps
-- Aufträge an KI-CLIs starten, Chat und Terminal in der App
-- Start-Vault (`vorlage/`) für den ersten Start
+![Heute – hell](docs/heute-hell.png)
+
+- **Heute**: was auf dich wartet, was zuerst dran ist, aktive Projekte mit Fortschritt
+- **Projekte**: Kacheln, Board, Etappen, nächster Schritt mit „▶ Weiter mit Claude/Codex/Gemini“
+- **KI**: Aufträge per ▶ starten, Ketten („danach prüft Codex“), Rückfragen beantworten, Verbrauch im Blick
+- **Notizen**: Baum, Markdown, `[[Links]]`, Rückverweise, Graph, Mindmaps
+- **Chat und Terminal** rechts in der App, Übergabe zwischen den KIs
+- **Einrichtung** führt durch: Ordner wählen, KI verbinden, prüfen, eigene Richtlinien
+- Design „Überbrain“ (hell/dunkel/System, Akzentfarbe) plus weitere Designs · Deutsch und Englisch
+
+| Dunkel | Projektseite |
+|---|---|
+| ![Heute – dunkel](docs/heute-dunkel.png) | ![Projekt](docs/projekt-dunkel.png) |
+
+### English
+
+Überbrain is a free desktop app (Windows, macOS) that shows your projects, ideas, to-dos and notes as plain Markdown files in one place, similar to Obsidian. The difference: Claude, Codex and Gemini work directly inside the vault by fixed rules: they take tasks, hand work to each other and review each other. Everything runs locally, no server and no extra AI costs, because everyone uses their own subscriptions. Switch the app to English under **Design → Language** or with the globe button in the sidebar.
 
 ## Herunterladen
 
@@ -28,7 +41,7 @@ Danach startet sie normal.
 
 Die KI-CLIs werden separat installiert und angemeldet, z. B. `claude`, `codex`, `gemini` (per npm). Überbrain startet sie über die Login-Shell bzw. unter Windows über `cmd`, deshalb müssen sie im normalen Terminal funktionieren.
 
-Unter macOS gibt es den Auftrags-Wächter (automatischer Start von Claude-Aufträgen) noch nicht; Codex- und Gemini-Aufträge lassen sich per ▶ starten.
+Aufträge an Claude, Codex und Gemini startest du in der App per ▶. Die KI arbeitet im Hintergrund, hakt den Auftrag ab und schreibt das Ergebnis dazu.
 
 ## Selbst bauen
 
