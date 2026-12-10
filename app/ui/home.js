@@ -9,6 +9,7 @@
   // ---------- Design (Theme, Akzent, Dichte) ----------
   // Stile nach echten Vorbildern; pv = Vorschau [Hintergrund, Karte, Text]
   const STYLES = {
+    klar: { name: 'Klar', insp: 'hell/dunkel · Farbe frei wählbar', pv: ['#f3f4f8', '#ffffff', '#1d1b2e'], acc: ['#5b45f0', '#2f7fe0', '#1fa59a', '#2e9e5b', '#e8782a', '#d6457a'], hues: [248, 214, 175, 145, 25, 335] },
     kanagawa: { name: 'Kanagawa', insp: 'Hokusai · Die große Welle', pv: ['#1f1f28', '#2a2a37', '#dcd7ba'], acc: ['#7e9cd8', '#98bb6c', '#d27e99', '#e6c384', '#ffa066'] },
     moon: { name: 'Rosé Pine Moon', insp: 'gedämpft, dunkel', pv: ['#232136', '#2a273f', '#e0def4'], acc: ['#c4a7e7', '#9ccfd8', '#ea9a97', '#f6c177', '#eb6f92'] },
     dawn: { name: 'Rosé Pine Dawn', insp: 'gedämpft, hell', pv: ['#faf4ed', '#fffaf3', '#575279'], acc: ['#907aa9', '#56949f', '#d7827e', '#ea9d34', '#b4637a'] },
@@ -17,14 +18,54 @@
     swiss: { name: 'Swiss Style', insp: 'Internationaler Stil', pv: ['#ffffff', '#ffffff', '#111111'], acc: ['#e4002b', '#0057b8', '#ffcc00'] },
     op1: { name: 'OP-1', insp: 'Teenage Engineering', pv: ['#e2e2de', '#f0f0ec', '#1a1a1a'], acc: ['#ff6a13', '#2f6fed', '#24b47e'] },
   };
-  const design = Object.assign({ theme: 'kanagawa', accent: '', density: 'luftig' }, JSON.parse(localStorage.getItem(DKEY) || '{}'));
-  if (!STYLES[design.theme]) design.theme = 'kanagawa';
-  if (!STYLES[design.theme].acc.includes(design.accent)) design.accent = STYLES[design.theme].acc[0];
+  const design = Object.assign({ theme: 'klar', accent: '', density: 'luftig', hue: 248, sat: 80, light: 50, mode: 'hell' }, JSON.parse(localStorage.getItem(DKEY) || '{}'));
+  if (!localStorage.getItem('ub.klar.once')) { design.theme = 'klar'; localStorage.setItem('ub.klar.once', '1'); } // Test: einmal auf „Klar“ stellen
+  if (!STYLES[design.theme]) design.theme = 'klar';
+  if (design.theme !== 'klar' && !STYLES[design.theme].acc.includes(design.accent)) design.accent = STYLES[design.theme].acc[0];
+
+  // „Klar“: alle Farben aus Farbton (hue), Sättigung (sat), Helligkeit (light) und Modus (hell/dunkel/auto)
+  const darkQ = window.matchMedia('(prefers-color-scheme: dark)');
+  darkQ.addEventListener?.('change', () => { if (design.theme === 'klar' && design.mode === 'auto') applyDesign(); });
+  const CLAR = ['--bg', '--panel', '--raise', '--line', '--line2', '--text', '--muted', '--faint', '--accent-ink', '--ok', '--warn', '--bad', '--c1', '--c2', '--c3', '--c4', '--hover', '--code'];
+  function klarVars() {
+    const h = +design.hue, sat = +design.sat, L = (+design.light - 50) / 50; // L: -1 … +1
+    const dark = design.mode === 'dunkel' || (design.mode === 'auto' && darkQ.matches);
+    const nt = Math.round(sat * (dark ? 0.16 : 0.22)); // Tönung der Flächen
+    const hsl = (hh, ss, ll) => 'hsl(' + hh + ' ' + Math.max(0, Math.min(100, ss)) + '% ' + Math.max(0, Math.min(100, ll)).toFixed(1) + '%)';
+    if (dark) {
+      const b = 10 + L * 5;
+      return { dark, v: {
+        '--bg': hsl(h, nt, b), '--panel': hsl(h, nt, b - 2.5), '--raise': hsl(h, nt, b + 5), '--line': hsl(h, nt, b + 11), '--line2': hsl(h, nt, b + 21),
+        '--text': hsl(h, 14, 93), '--muted': hsl(h, 10, 70), '--faint': hsl(h, 8, 52),
+        '--accent': hsl(h, sat, 70), '--accent-ink': hsl(h, 40, 10),
+        '--ok': hsl(148, 45, 62), '--warn': hsl(38, 85, 66), '--bad': hsl(352, 75, 69),
+        '--c1': hsl(h, sat, 70), '--c2': hsl(188, 50, 62), '--c3': hsl(150, 40, 62), '--c4': hsl(38, 85, 66),
+        '--hover': hsl(h, nt + 6, b + 8), '--code': hsl(h, nt, b - 2.5),
+      } };
+    }
+    const b = 96 + L * 3;
+    return { dark, v: {
+      '--bg': hsl(h, nt, b - 1.5), '--panel': hsl(h, nt, Math.min(100, b + 2.5)), '--raise': hsl(h, nt, 100), '--line': hsl(h, nt, b - 9), '--line2': hsl(h, nt, b - 20),
+      '--text': hsl(h, 24, 14), '--muted': hsl(h, 10, 40), '--faint': hsl(h, 8, 58),
+      '--accent': hsl(h, sat, 56), '--accent-ink': '#ffffff',
+      '--ok': hsl(148, 55, 36), '--warn': hsl(34, 90, 46), '--bad': hsl(352, 70, 50),
+      '--c1': hsl(h, sat, 56), '--c2': hsl(190, 55, 50), '--c3': hsl(150, 45, 48), '--c4': hsl(34, 90, 52),
+      '--hover': hsl(h, Math.max(nt, 30), 96), '--code': hsl(h, nt, b - 3),
+    } };
+  }
   function applyDesign() {
     const r = document.documentElement;
     r.dataset.theme = design.theme;
     r.dataset.density = design.density;
-    r.style.setProperty('--accent', design.accent);
+    for (const k of CLAR) r.style.removeProperty(k);
+    if (design.theme === 'klar') {
+      const { dark, v } = klarVars();
+      r.dataset.mode = dark ? 'dunkel' : 'hell';
+      for (const [k, x] of Object.entries(v)) r.style.setProperty(k, x);
+    } else {
+      delete r.dataset.mode;
+      r.style.setProperty('--accent', design.accent);
+    }
     localStorage.setItem(DKEY, JSON.stringify(design));
   }
   applyDesign();
@@ -48,9 +89,10 @@
     note: { name: 'Notiz anheften', desc: 'Beliebige Datei als Baustein', views: ['Inhalt'], w: 6, r: rNote, multi: true },
     warnings: { name: 'Hinweise', desc: 'Warnungen vom Tages-Check', views: ['Liste'], w: 12, r: rWarnings },
   };
+  // Phase 17: oben nur Kopf (Jarvis) + Heute; alles andere liegt unter „Mehr“ (m: 1)
   const DEFAULT = [
-    ['jarvis', 12], ['today', 12], ['sources', 3], ['agents', 3], ['ideas', 3], ['recent', 3],
-  ].map(([t, w], i) => ({ id: t + i, t, w, v: 0 }));
+    ['jarvis', 12], ['today', 12], ['agents', 6, 1], ['ideas', 6, 1], ['sources', 6, 1], ['recent', 6, 1],
+  ].map(([t, w, m], i) => ({ id: t + i, t, w, v: 0, m: m || 0 }));
 
   let layout = load();
   function load() {
@@ -147,17 +189,26 @@
         btn('Zurücksetzen', () => { if (confirm('Zentrale auf die Grundaufstellung zurücksetzen?')) { layout = structuredClone(DEFAULT); save(); render(); } }),
         btn('Fertig', () => { editing = false; drawer = null; render(); }, 'primary'),
       );
-    } else {
-      tool.append(btn('Design', () => { editing = true; drawer = 'design'; render(); }), btn('Anpassen', () => { editing = true; render(); }));
     }
-    wrapEl.append(tool);
+    if (editing) wrapEl.append(tool); // Phase 17: „Design“/„Anpassen“ sitzen in der linken Leiste
     if (editing && drawer === 'add') wrapEl.append(addDrawer());
     if (editing && drawer === 'design') wrapEl.append(designDrawer());
 
     gridEl = el('div', 'dash');
-    for (const item of layout) gridEl.append(widget(item));
-    if (!layout.length) gridEl.append(el('p', 'empty', 'Leer. Unter „Anpassen → + Baustein“ füllst du deine Zentrale.'));
+    const top = editing ? layout : layout.filter((x) => !x.m), rest = editing ? [] : layout.filter((x) => x.m);
+    for (const item of top) gridEl.append(widget(item));
+    if (!layout.length) gridEl.append(el('p', 'empty', 'Leer. Unter „Design → + Baustein“ füllst du deine Zentrale.'));
     wrapEl.append(gridEl);
+    if (rest.length) {
+      const more = el('details', 'more');
+      more.open = localStorage.getItem('ub.more') === '1';
+      more.addEventListener('toggle', () => localStorage.setItem('ub.more', more.open ? '1' : '0'));
+      more.append(el('summary', null, 'Mehr: ' + rest.map((x) => x.title || T[x.t].name).join(' · ')));
+      const g2 = el('div', 'dash');
+      for (const item of rest) g2.append(widget(item));
+      more.append(g2);
+      wrapEl.append(more);
+    }
   }
 
   function btn(label, fn, cls = '') { const b = el('button', 'btn ' + cls, label); b.addEventListener('click', fn); return b; }
@@ -200,6 +251,11 @@
         b.addEventListener('click', () => { item.w = n; save(); render(); });
         ed.append(b);
       }
+      const mv = el('button', item.m ? 'on' : '', 'Mehr');
+      mv.title = item.m ? 'Liegt unter „Mehr“ (eingeklappt) – Klick: wieder oben zeigen' : 'Unter „Mehr“ verstecken';
+      mv.addEventListener('pointerdown', (e) => e.stopPropagation());
+      mv.addEventListener('click', () => { item.m = item.m ? 0 : 1; save(); render(); });
+      ed.append(mv);
       const x = el('button', 'x', '×');
       x.title = 'Baustein entfernen';
       x.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -345,6 +401,40 @@
       st.append(c);
     }
     d.append(st);
+    if (design.theme === 'klar') {
+      o.append(seg('Modus', [['hell', 'Hell'], ['dunkel', 'Dunkel'], ['auto', 'Wie Windows']], design.mode, (v) => (design.mode = v)));
+      const sw = el('div', 'opt');
+      sw.append(el('span', null, 'Farbe'));
+      const row = el('div', 'swatches');
+      STYLES.klar.hues.forEach((hh, i) => {
+        const b = el('button', +design.hue === hh ? 'on' : '');
+        b.style.background = STYLES.klar.acc[i];
+        b.addEventListener('click', () => { design.hue = hh; applyDesign(); render(); });
+        row.append(b);
+      });
+      sw.append(row);
+      o.append(sw);
+      const slider = (label, key, min, max, hint) => {
+        const box = el('div', 'opt range');
+        const lab = el('span', null, label);
+        const val = el('em', null, String(design[key]));
+        lab.append(val);
+        const r = el('input');
+        r.type = 'range'; r.min = min; r.max = max; r.value = design[key];
+        r.title = hint;
+        if (key === 'hue') r.className = 'huerange';
+        r.addEventListener('input', () => { design[key] = +r.value; val.textContent = r.value; applyDesign(); });
+        r.addEventListener('change', () => render());
+        box.append(lab, r);
+        return box;
+      };
+      o.append(slider('Farbton', 'hue', 0, 360, 'Grundfarbe für Akzent und leichte Tönung der Flächen'),
+        slider('Sättigung', 'sat', 0, 100, '0 = neutrales Grau, 100 = kräftige Farbe'),
+        slider('Helligkeit', 'light', 0, 100, 'Flächen dunkler oder heller'));
+      o.append(seg('Abstand', [['luftig', 'Luftig'], ['kompakt', 'Kompakt']], design.density, (v) => (design.density = v)));
+      d.append(o);
+      return d;
+    }
     const acc = el('div', 'opt');
     acc.append(el('span', null, 'Signalfarbe'));
     const sw = el('div', 'swatches');
@@ -435,6 +525,27 @@
     return c;
   }
 
+  // Phase 17: aktive Projekte als kompakte Zeile (Punkt = Bereich · Name · nächster Schritt · Etappe)
+  function projectRow(p) {
+    const area = (p.areas || [])[0];
+    const r = el('a', 'prow2');
+    const dot = el('i');
+    dot.style.background = areaColor(area?.[0]);
+    const chk = (D.c.projects || []).find((x) => squash(x.name) === squash(p.name));
+    const next = (p.next || '').replace(/^▶\s*(Jetzt:)?\s*/, '') || chk?.next || '';
+    const nm = el('b', null, p.name);
+    const nx = el('span', 'pnx' + (next ? '' : ' warn'), next ? window.UBPretty.plain(next) : 'Nächster Schritt fehlt');
+    const st = el('span', 'pst', p.stage ? (p.stage.finished ? 'fertig' : p.stage.cur + '/' + p.stage.total) : '–');
+    const bar = el('span', 'pbar');
+    const fill = el('i');
+    fill.style.width = p.stage ? Math.round(((p.stage.finished ? p.stage.total : p.stage.cur - 1) / p.stage.total) * 100) + '%' : '0%';
+    bar.append(fill);
+    r.append(dot, nm, nx, bar, st);
+    r.title = (area ? area[0] + ' · ' : '') + (p.stage ? 'Etappe: ' + p.stage.name : 'keine Roadmap');
+    r.addEventListener('click', () => api().showProject(p.name));
+    return r;
+  }
+
   function rToday(b, item, count) {
     const grid = el('div', 'today');
     const left = el('div', 'tleft');
@@ -446,7 +557,7 @@
       if (!ws.length || !window.UBNext) return;
       waitHost.append(el('div', 'rlabel', `Wartet auf dich · ${ws.length}`));
       for (const o of ws.slice(0, 3)) {
-        const t = el('div', 'small muted', o.text.replace(/\s*—\s*wartet auf.*$/, '').replace(/\s*\(von [^)]*\)\s*$/, ''));
+        const t = el('div', 'small muted', window.UBPretty.plain(o.text.replace(/\s*—\s*wartet auf.*$/, '').replace(/\s*\(Frage:.*$/, '')));
         waitHost.append(t);
         window.UBNext.waitBox(waitHost, o, () => show(true));
       }
@@ -469,8 +580,9 @@
         } catch (e) { cb.checked = false; cb.disabled = false; api().toast(String(e), true); }
       });
       const src = el('span', 'rdue' + (t.late ? ' bad' : ''), t.due ? t.due.slice(8, 10) + '.' + t.due.slice(5, 7) + '.' : '');
-      const tx = el('span', 'tx', t.text);
-      tx.title = t.rel;
+      const tx = el('span', 'tx');
+      window.UBPretty.into(tx, t.text);
+      tx.title = t.text;
       r.append(cb, src, tx);
       left.append(r);
     }
@@ -485,8 +597,8 @@
     const right = el('div', 'tright');
     const rh = el('div', 'rlabel', 'Aktive Projekte');
     right.append(rh);
-    const cards = el('div', 'tcards');
-    for (const p of activeProjects()) cards.append(projectCard(p));
+    const cards = el('div', 'trows');
+    for (const p of activeProjects()) cards.append(projectRow(p));
     if (!cards.children.length) cards.append(el('p', 'muted', 'Keine aktiven Projekte im Check-up.'));
     const all = el('a', 'linkish small', 'Alle Projekte →');
     all.addEventListener('click', go('showProjects'));
@@ -837,5 +949,5 @@
     b.append(s);
   }
 
-  window.UBHome = { show: () => show(false), stop: () => clearTimeout(timer) };
+  window.UBHome = { show: () => show(false), stop: () => clearTimeout(timer), mode: () => { if (design.theme !== 'klar') { design.theme = 'klar'; } design.mode = (document.documentElement.dataset.mode === 'dunkel') ? 'hell' : 'dunkel'; applyDesign(); if (editing) render(); return design.mode; }, design: async () => { if (!api().isActive('home')) await show(false); editing = true; drawer = 'design'; render(); } };
 })();

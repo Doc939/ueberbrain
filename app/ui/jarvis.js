@@ -134,7 +134,7 @@
     chip('Inbox', toggle('inbox', showInbox), J.view === 'inbox');
     chip('Session-Ende', toggle('session', () => { J.view = 'session'; redraw(); }), J.view === 'session');
     if (J.log.length) chip('Antworten', toggle('answer', () => { J.view = 'answer'; redraw(); }), J.view === 'answer');
-    chip('Merk dir …', () => { inp.value = 'Merk dir: '; inp.focus(); });
+    chip('Merk dir …', () => { const q = document.getElementById('q'); q.value = 'Merk dir: '; q.focus(); }); // Phase 17: Eingabe oben in der Befehlszeile
     if (c.affirmation) chips.append(el('span', 'spacer'), el('span', 'jvaff', '„' + c.affirmation + '“'));
     box.append(chips);
 
@@ -288,5 +288,10 @@
     out.append(f);
   }
 
-  window.UBJarvis = { render };
+  window.UBJarvis = { render, run };
+  // Befehlszeile oben (Phase 17): Text an Jarvis – Antwort erscheint in der Zentrale
+  window.UBJarvisRun = async (text) => {
+    if (!window.UBPanels.api.isActive('home') || !ctx) await window.UBHome.show();
+    setTimeout(() => { run(text); document.getElementById('view').scrollTop = 0; }, 80);
+  };
 })();

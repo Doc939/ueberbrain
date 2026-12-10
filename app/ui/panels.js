@@ -61,7 +61,9 @@
     cb.type = 'checkbox';
     cb.checked = t.done;
     cb.title = t.done ? 'Wieder öffnen' : 'Abhaken (schreibt in ' + rel + ')';
-    const txt = el('span', 'tt', t.text);
+    const txt = el('span', 'tt');
+    (window.UBPretty ? window.UBPretty.into(txt, t.text) : (txt.textContent = t.text));
+    txt.title = t.text;
     row.append(cb, txt);
     cb.addEventListener('change', async () => {
       const want = cb.checked;
@@ -69,7 +71,7 @@
       try {
         const [nt, status] = await invoke('toggle_task', { rel, line: t.line, raw: t.raw, done: want, date: today() });
         Object.assign(t, { raw: nt.raw, done: nt.done, text: nt.text });
-        txt.textContent = t.text;
+        (window.UBPretty ? window.UBPretty.into(txt, t.text) : (txt.textContent = t.text));
         row.classList.toggle('done', t.done);
         toast((t.done ? 'Abgehakt' : 'Wieder offen') + ' · ' + status);
       } catch (e) {
@@ -259,7 +261,10 @@
     for (const idea of list) {
       if (idea.section !== section) { section = idea.section; w.append(el('div', 'sec', section)); }
       const box = el('div', 'idea');
-      box.append(el('div', null, idea.text.replace(/ → Projekt \[\[[^\]]+\]\] \(\d{4}-\d{2}-\d{2}\)$/, '').replace(/ · \[\[Hub\/Mindmaps\/[^\]]+\]\]/, '')));
+      const itx = el('div');
+      const raw = idea.text.replace(/ → Projekt \[\[[^\]]+\]\] \(\d{4}-\d{2}-\d{2}\)$/, '').replace(/ · \[\[Hub\/Mindmaps\/[^\]]+\]\]/, '');
+      if (window.UBPretty) window.UBPretty.into(itx, raw); else itx.textContent = raw;
+      box.append(itx);
       const row = el('div', 'row');
       const mm = el('button', null, idea.raw.includes('[[' + UBPath.mindmaps + '/') ? '🧭 Mindmap öffnen' : '🧭 Mindmap');
       mm.title = 'Idee als Mindmap ausarbeiten, mit KI ausbauen, dann als Projekt starten';
@@ -459,8 +464,21 @@
       return; // nichts geändert (oder du tippst gerade): nicht neu zeichnen
     }
     lastSig = sig;
-    const w = begin('orders', 'Aufträge – ' + UBPath.orders);
-    w.append(el('h1', null, 'Aufträge an KIs'));
+    const w = begin('orders', 'KI – Verbrauch und Aufträge');
+    const kh = el('div', 'kihead');
+    const chatBtn = el('button', 'btn primary', 'Chat / Terminal öffnen');
+    chatBtn.title = 'Öffnet Chat und Terminal rechts (Strg+Ö)';
+    chatBtn.addEventListener('click', () => window.UBTerminal?.toggle(true));
+    kh.append(el('h1', null, 'KI'), el('span', 'spacer'), chatBtn);
+    w.append(kh);
+    if (window.UBTerminal?.drawStatus) {
+      w.append(el('div', 'kisub', 'Verbrauch'));
+      const st = el('div', 'inpage');
+      st.id = 'tstatus';
+      w.append(st);
+      window.UBTerminal.drawStatus();
+    }
+    w.append(el('div', 'kisub', 'Aufträge'));
     if (err) { w.append(el('p', 'err', 'Fehler: ' + err)); return; }
 
     const info = el('p', 'muted');

@@ -18,16 +18,33 @@ let current = null;
 // ---------- Gemeinsamer Verlauf für alle Ansichten (Zurück-Pfeil, Alt+←) ----------
 // Jede Ansicht meldet sich beim Öffnen mit einem Schlüssel und einer Funktion, die sie wiederherstellt.
 const nav = { cur: null, stack: [], going: false };
+// Phase 17: Hauptseiten erreicht man über die linke Leiste → dort kein Zurück.
+// Nur in Unterseiten (Projekt, Mindmap, Ziel, Notiz …) erscheint „← <vorige Seite>“.
+const TOP = { home: 'Heute', projects: 'Projekte', todos: 'Todos', ideas: 'Ideen', orders: 'KI', graph: 'Graph' };
+function navName(key) {
+  if (TOP[key]) return TOP[key];
+  const [k, ...r] = key.split(':'); const v = r.join(':');
+  if (k === 'project') return v;
+  if (k === 'note') return v.split('/').pop().replace(/\.md$/, '');
+  return { mm: 'Mindmap', goal: 'Ziel', setup: 'Einrichtung' }[k] || 'Zurück';
+}
+function drawBack() {
+  const prev = nav.stack[nav.stack.length - 1];
+  backBtn.disabled = !prev;
+  const show = !!prev && !!nav.cur && !TOP[nav.cur.key];
+  backBtn.hidden = !show;
+  if (show) backBtn.textContent = '← ' + navName(prev.key);
+}
 window.UBNav = {
   enter(key, restore) {
     if (nav.going) nav.going = false;
     else if (nav.cur && nav.cur.key !== key) { nav.stack.push(nav.cur); if (nav.stack.length > 50) nav.stack.shift(); }
     nav.cur = { key, restore };
-    backBtn.disabled = nav.stack.length === 0;
+    drawBack();
   },
   back() {
     const prev = nav.stack.pop();
-    backBtn.disabled = nav.stack.length === 0;
+    drawBack();
     if (!prev) return;
     nav.going = true;
     try { prev.restore(); } finally { nav.going = false; }
@@ -91,7 +108,7 @@ async function open(path) {
   try {
     const note = await invoke('open_note', { rel: path });
     current = note.path;
-    crumb.textContent = note.path;
+    crumb.textContent = note.path.replace(/\.md$/, '').split('/').join(' › ');
     noteEl.innerHTML = note.html;
     showGraph(false);
     $('view').scrollTop = 0;
@@ -131,29 +148,38 @@ q.addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(runSearch, 250);
 });
-q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { q.value = ''; runSearch(); } });
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { q.value = ''; runSearch(); q.blur(); }
+  // Enter = an Jarvis (Merk dir …, Stand …, Fragen); Treffer öffnet man per Klick
+  if (e.key === 'Enter' && q.value.trim()) { const t = q.value.trim(); q.value = ''; runSearch(); window.UBJarvisRun?.(t); }
+});
+q.addEventListener('focus', () => { if (q.value.trim().length >= 2) resultsEl.hidden = false; });
+q.addEventListener('blur', () => setTimeout(() => { resultsEl.hidden = true; }, 200));
 
 async function runSearch() {
   const text = q.value.trim();
-  if (text.length < 2) { resultsEl.hidden = true; treeEl.hidden = false; return; }
+  if (text.length < 2) { resultsEl.hidden = true; return; }
   const hits = await invoke('search', { query: text });
   resultsEl.innerHTML = '';
+  const j = el('div', 'hit jv1');
+  j.append(el('div', 'p', 'Enter → Jarvis'), el('div', 't', '› ' + text));
+  j.addEventListener('mousedown', (ev) => { ev.preventDefault(); q.value = ''; resultsEl.hidden = true; window.UBJarvisRun?.(text); });
+  resultsEl.append(j);
   resultsEl.append(el('div', 'muted', hits.length >= 200 ? '200+ Treffer (erste 200)' : hits.length + ' Treffer'));
   for (const h of hits) {
     const d = el('div', 'hit');
     d.append(el('div', 'p', h.path + (h.line ? ':' + h.line : '')));
     if (h.text) d.append(el('div', 't', h.text));
-    d.addEventListener('click', () => open(h.path));
+    d.addEventListener('mousedown', (ev) => { ev.preventDefault(); resultsEl.hidden = true; q.blur(); open(h.path); });
     resultsEl.append(d);
   }
-  treeEl.hidden = true;
-  resultsEl.hidden = false;
+  resultsEl.hidden = document.activeElement !== q;
 }
 
 backBtn.addEventListener('click', goBack);
 function goBack() { window.UBNav.back(); }
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSide(true); q.focus(); q.select(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); q.focus(); q.select(); }
   if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); }
 });
 
@@ -247,7 +273,7 @@ function setSide(show) {
   localStorage.setItem('ub.side', show ? '1' : '0');
   window.dispatchEvent(new Event('resize')); // Graph passt seine Größe an
 }
-setSide(localStorage.getItem('ub.side') !== '0');
+setSide(localStorage.getItem('ub.side') === '1'); // Phase 17: Dateibaum nur auf Wunsch
 $('sideBtn').addEventListener('click', () => setSide(document.body.classList.contains('noside')));
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); setSide(document.body.classList.contains('noside')); }

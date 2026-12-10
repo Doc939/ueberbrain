@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const toast = (m, err) => window.UBPanels?.toast(m, err);
-  const CKEY = 'ub.term.custom', HKEY = 'ub.term.height', OKEY = 'ub.term.open', UKEY = 'ub.term.usage', SKEY = 'ub.term.statusOpen', LKEY = 'ub.term.last';
+  const CKEY = 'ub.term.custom', HKEY = 'ub.term.width', OKEY = 'ub.term.open', UKEY = 'ub.term.usage', SKEY = 'ub.term.statusOpen', LKEY = 'ub.term.last';
   const LONG_INPUTS = 25, LONG_MIN = 90; // ab hier „lang – frisch starten?“
 
   // Befehle als Knöpfe: [Beschriftung, Befehl, Hinweis]
@@ -98,9 +98,9 @@
   function build() {
     dock = $('tdock');
     dock.innerHTML = '';
-    dock.style.height = (+localStorage.getItem(HKEY) || 340) + 'px';
+    dock.style.width = (+localStorage.getItem(HKEY) || 520) + 'px';
     const res = el('div', 'tdres');
-    res.title = 'Höhe ziehen';
+    res.title = 'Breite ziehen';
     res.addEventListener('pointerdown', resize);
     const head = el('div', 'tdhead');
     tabsEl = el('div', 'tdtabs');
@@ -499,9 +499,11 @@
 
   // ---------- Verbrauchsleiste (immer sichtbar, ein-/ausklappbar) ----------
   function drawStatus() {
+    window.UBMini?.();
     const s = $('tstatus');
     if (!s) return;
-    const open = localStorage.getItem(SKEY) === '1';
+    const inpage = s.classList.contains('inpage');
+    const open = inpage || localStorage.getItem(SKEY) === '1';
     s.innerHTML = '';
     s.classList.toggle('open', open);
     const row = el('div', 'tsrow');
@@ -525,7 +527,7 @@
       chip.addEventListener('click', () => { toggle(true); show(profiles.find((x) => x.name === p.name) || cur); });
       row.append(chip);
     }
-    s.append(row);
+    if (!inpage) s.append(row);
     if (!open) return;
     const grid = el('div', 'tsgrid');
     for (const p of list.filter((x) => x.name !== 'Shell')) {
@@ -625,12 +627,12 @@
   // ---------- Höhe + Ein/Aus ----------
   function resize(e) {
     e.preventDefault();
-    const startY = e.clientY, startH = dock.offsetHeight;
-    const move = (ev) => { dock.style.height = Math.max(180, Math.min(window.innerHeight - 150, startH + startY - ev.clientY)) + 'px'; };
+    const startX = e.clientX, startW = dock.offsetWidth;
+    const move = (ev) => { dock.style.width = Math.max(340, Math.min(window.innerWidth * 0.7, startW + startX - ev.clientX)) + 'px'; };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      localStorage.setItem(HKEY, String(dock.offsetHeight));
+      localStorage.setItem(HKEY, String(dock.offsetWidth));
       fitCur();
     };
     window.addEventListener('pointermove', move);
@@ -692,5 +694,9 @@
   }, 15000);
   if (localStorage.getItem(OKEY) === '1') toggle(true);
 
-  window.UBTerminal = { toggle, openProject, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
+  const usageApi = {
+    limits: (name) => limitsOf(usage[name] || { lines: [] }),
+    gemini: () => { const u = usage.Gemini; const t = u?.day?.date === today() ? u.day : null; return t ? `heute ${t.n} ${t.n === 1 ? 'Anfrage' : 'Anfragen'}` : ''; },
+  };
+  window.UBTerminal = { drawStatus, usage: usageApi, toggle, openProject, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
 })();

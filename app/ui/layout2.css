@@ -1,0 +1,161 @@
+/* Phase 17 (Test): neues Gerüst – linke Leiste · (Notizen) · Inhalt · (Chat rechts)
+   Nur Struktur + ruhigere Schrift; Farben kommen weiter aus den Design-Themen in style.css. */
+body.newui { display: flex; }
+body.newui > main { flex: 1; min-width: 0; }
+
+/* ---------- linke Leiste ---------- */
+#rail { flex: none; width: 196px; display: flex; flex-direction: column; gap: 2px; padding: 16px 10px 12px; background: var(--panel); border-right: 1px solid var(--line); overflow: auto; }
+#rail .brand { font-size: 19px; margin: 0 8px 14px; }
+.rl { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--btn-radius); background: none; color: var(--muted); cursor: pointer; text-align: left; font-size: 13.5px; font-family: var(--sans); text-transform: none; letter-spacing: 0; position: relative; }
+.rl svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rl span:not(.dot) { flex: 1; min-width: 0; }
+.rl:hover { background: var(--hover); color: var(--text); }
+.rl.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); box-shadow: none; }
+.rl.on::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.rl .cnt { font-weight: 500; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.rl .cnt:empty { display: none; }
+.rl .cnt.warn { color: var(--accent-ink); background: var(--warn); border-radius: 999px; padding: 0 7px; }
+.rl .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); display: none; animation: pulse 1.6s infinite; flex: none; }
+.rl.live .dot { display: inline-block; }
+.rsep { height: 1px; background: var(--line); margin: 8px 6px; }
+#rail .spacer { flex: 1; min-height: 12px; }
+html[data-theme="swiss"] .rl.on { background: var(--text); color: var(--bg); }
+
+/* ---------- Notizen-Spalte (nur auf Wunsch) ---------- */
+body.newui #side { flex: none; width: 260px; }
+body.newui.noside #side { display: none; }
+#side .sidettl { font-family: var(--sans); font-size: 12px; color: var(--muted); font-weight: 600; }
+#side header { padding: 16px 14px 6px; }
+
+/* ---------- Kopfzeile: Brotkrumen · Befehlszeile · Mini-Verbrauch ---------- */
+#bar { gap: 10px; }
+#crumb { flex: 0 1 auto; max-width: 34%; }
+.cmd { position: relative; flex: 0 1 460px; min-width: 200px; }
+.cmd #q { padding: 8px 12px 8px 32px; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M21 21l-6-6'/%3E%3C/svg%3E") no-repeat 10px center / 14px; }
+.cmd #q:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+#results { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40; max-height: 60vh; overflow: auto; padding: 6px; background: var(--raise); border: 1px solid var(--line2); border-radius: var(--radius); box-shadow: 0 12px 36px rgba(0,0,0,.35); flex: none; }
+#results[hidden] { display: none; }
+#results .hit.jv .p { color: var(--ok); }
+#umini { display: flex; gap: 12px; align-items: center; cursor: pointer; padding: 4px 8px; border-radius: var(--btn-radius); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+#umini:hover { background: var(--hover); }
+#umini:empty { display: none; }
+.um { display: flex; align-items: center; gap: 6px; }
+.um i { width: 6px; height: 6px; border-radius: 50%; }
+.um .tsbar { width: 46px; height: 5px; }
+.um.warn b { color: var(--bad); }
+
+/* ---------- Chat/Terminal rechts statt unten ---------- */
+body.newui #tdock { flex: none; width: 520px; min-width: 340px; max-width: 70vw; height: auto !important; min-height: 0; border-top: 0; border-left: 1px solid var(--line2); }
+body.newui #tdock[hidden] { display: none; }
+body.newui .tdres { top: 0; bottom: 0; left: -4px; right: auto; width: 8px; height: auto; cursor: ew-resize; }
+body.newui .tdmain { flex-direction: column; }
+body.newui .tdside { width: auto; max-height: 34%; flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+body.newui .tdside .tdcard { flex: 1 1 200px; }
+body.newui .tdside > .btn { align-self: flex-start; }
+body.newui .tdhead { padding-top: 10px; }
+
+/* ---------- Verbrauch auf der KI-Seite ---------- */
+#tstatus.inpage { border: 0; background: none; font-size: 12.5px; margin: 4px 0 22px; }
+#tstatus.inpage .tsgrid { padding: 0; max-height: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.kihead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kihead h1 { margin: 0 !important; }
+.kisub { font-family: var(--sans); font-size: 12px; color: var(--muted); font-weight: 600; margin: 18px 0 8px; }
+
+/* ---------- Zentrale: nur Kopf + Heute oben, Rest unter „Mehr“ ---------- */
+body.newui .jvline { display: none; }
+details.more { margin-top: calc(var(--gap) * 1.4); }
+details.more > summary { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12.5px; }
+details.more > summary::before { content: "›"; transition: transform .15s; }
+details.more[open] > summary::before { transform: rotate(90deg); }
+details.more > summary:hover { color: var(--text); border-color: var(--line2); }
+details.more > .dash { margin-top: var(--gap); }
+.dtool .on, .ed .on { color: var(--accent); }
+
+/* aktive Projekte als ruhige Zeilen */
+.trows { display: flex; flex-direction: column; }
+.prow2 { display: grid; grid-template-columns: 8px minmax(90px, 160px) 1fr 70px 44px; gap: 12px; align-items: center; padding: 8px 6px; border-radius: var(--btn-radius); cursor: pointer; color: var(--text); text-decoration: none; }
+.prow2 + .prow2 { border-top: 1px solid var(--line); }
+.prow2:hover { background: var(--hover); }
+.prow2 > i { width: 8px; height: 8px; border-radius: 50%; }
+.prow2 b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow2 .pnx { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow2 .pnx.warn { color: var(--warn); }
+.prow2 .pbar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.prow2 .pbar i { display: block; height: 100%; background: var(--accent); }
+.prow2 .pst { font-size: 11.5px; color: var(--faint); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* bereinigter Text: kleine Marken statt **Fett:**, #tags, (von …) */
+.pchip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; line-height: 17px; color: var(--muted); background: color-mix(in srgb, var(--line) 70%, transparent); vertical-align: 1px; white-space: nowrap; }
+.pchip.src { background: none; border: 1px solid var(--line); }
+
+/* ---------- ruhigere Schrift: eine Familie, Labels normal geschrieben ---------- */
+html[data-theme="kanagawa"] body.newui, body.newui {
+  --label-font: var(--sans); --label-case: none; --label-track: 0; --label-size: 12px;
+}
+html[data-theme="kanagawa"] body.newui { --h-font: var(--sans); --h-weight: 500; --num-font: var(--sans); --num-weight: 300; }
+body.newui .jvgreet { font-size: 22px; font-weight: 500; }
+body.newui .g-aff, html[data-theme="kanagawa"] body.newui .g-aff { font-family: var(--sans); font-style: normal; font-size: 12.5px; color: var(--faint); }
+body.newui #note { padding: 24px 36px 30px; }
+
+/* Zurück nur in Unterseiten – als kleine Pille „← Projekte“ */
+.backpill { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 3px 12px 3px 10px; font-size: 12.5px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.backpill:hover { color: var(--text); border-color: var(--line2); }
+.backpill[hidden] { display: none; }
+#crumb { padding-left: 4px; }
+
+/* Notizen-Spalte: einklappbar */
+#side header { display: flex; align-items: center; }
+#side .sidettl { flex: 1; }
+.sidex { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: var(--btn-radius); }
+.sidex:hover { background: var(--hover); color: var(--text); }
+
+/* ---------- linke Leiste einklappbar: nur Symbole, Drüberfahren klappt auf, Pin fixiert ---------- */
+.rhead { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; min-height: 30px; }
+#rail .rhead .brand { margin: 0 0 0 8px; flex: 1; white-space: nowrap; overflow: hidden; }
+.rpin { flex: none; width: 32px; height: 30px; border: 0; background: none; color: var(--muted); border-radius: var(--btn-radius); cursor: pointer; display: grid; place-items: center; }
+.rpin:hover { background: var(--hover); color: var(--text); }
+.rpin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#rail { transition: width .16s ease, box-shadow .16s ease; overflow-x: hidden; }
+.rl { white-space: nowrap; }
+body.railmini { padding-left: 58px; }
+body.railmini #rail { position: fixed; left: 0; top: 0; bottom: 0; z-index: 60; width: 58px; padding-left: 10px; padding-right: 10px; }
+body.railmini #rail:not(:hover) .brand { display: none; }
+body.railmini #rail:not(:hover) .rhead { justify-content: center; }
+body.railmini #rail:not(:hover) .rl span:not(.dot), body.railmini #rail:not(:hover) .rl .cnt:not(.warn) { display: none; }
+body.railmini #rail:not(:hover) .rl .cnt.warn { position: absolute; top: 2px; left: 22px; font-size: 9.5px; padding: 0 4px; line-height: 14px; }
+body.railmini #rail:not(:hover) .rl.live .dot { position: absolute; top: 6px; left: 8px; }
+body.railmini #rail:hover { width: 196px; box-shadow: 8px 0 30px rgba(0,0,0,.35); transition-delay: .12s; }
+body.railmini #rail .rpin { color: var(--faint); }
+body:not(.railmini) .rpin { color: var(--faint); }
+
+/* ---------- Thema „Klar“ (Vorlage Rami 07.12.: helles Dashboard, weiße Karten, große Rundungen, Indigo) ----------
+   Farben setzt home.js aus Farbton/Sättigung/Helligkeit/Modus; hier nur Form und Schrift. */
+html[data-theme="klar"] {
+  --radius: 20px; --btn-radius: 10px;
+  --w-bg: var(--raise); --w-border: 1px solid var(--line); --w-top: 1px solid var(--line);
+  --w-shadow: 0 1px 2px rgb(20 20 60 / .04), 0 8px 24px rgb(20 20 60 / .05); --w-pad: 20px 24px 22px; --w-image: none;
+  color-scheme: light;
+}
+html[data-theme="klar"][data-mode="dunkel"] { color-scheme: dark; --w-shadow: 0 1px 0 rgb(255 255 255 / .03); }
+html[data-theme="klar"] body {
+  --h-font: var(--sans); --h-weight: 400; --h-track: -.01em; --num-font: var(--sans); --num-weight: 400; --num-track: -.01em;
+  --label-font: var(--sans); --label-case: none; --label-track: 0; --label-size: 13px;
+}
+html[data-theme="klar"] .wt { font-size: 19px; color: var(--text); font-weight: 400; letter-spacing: -.01em; }
+html[data-theme="klar"] body.newui .jvgreet { font-size: 30px; font-weight: 400; letter-spacing: -.015em; }
+html[data-theme="klar"] #rail { background: var(--raise); }
+html[data-theme="klar"] .rl.on { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
+html[data-theme="klar"] .rl.on::before { display: none; }
+html[data-theme="klar"] #rail .brand::after { width: 8px; height: 8px; }
+html[data-theme="klar"] #bar { border-bottom-color: transparent; }
+html[data-theme="klar"] .cmd #q { background-color: var(--raise); border-color: var(--line); border-radius: 12px; }
+html[data-theme="klar"] .prow2 b { color: var(--accent); font-weight: 500; }
+html[data-theme="klar"] .btn.primary, html[data-theme="klar"] button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+html[data-theme="klar"] .tdterms, html[data-theme="klar"] .tdcard { border-radius: 14px; }
+
+/* Regler im Design-Bereich */
+.opt.range { min-width: 200px; }
+.opt.range em { font-style: normal; color: var(--text); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.opt.range input[type=range] { width: 100%; accent-color: var(--accent); }
+.opt.range input.huerange { -webkit-appearance: none; appearance: none; height: 8px; border-radius: 4px; background: linear-gradient(90deg, hsl(0 80% 55%), hsl(60 80% 50%), hsl(120 70% 45%), hsl(180 70% 45%), hsl(240 80% 60%), hsl(300 75% 55%), hsl(360 80% 55%)); }
+.opt.range input.huerange::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid var(--line2); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
