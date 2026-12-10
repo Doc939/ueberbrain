@@ -177,7 +177,9 @@
   }
 
   function standView(out) {
-    const ps = (ctx.D.c.projects || []).slice().sort((a, b) => b.active - a.active);
+    let ps = (ctx.D.c.projects || []).slice().sort((a, b) => b.active - a.active);
+    // Ohne Tages-Check: Stand direkt aus den Projekten (TASKS.md)
+    if (!ps.length) ps = (ctx.D.projects || []).map((p) => ({ name: p.name, active: p.open > 0, status: p.open + p.done ? `${p.done}/${p.open + p.done} erledigt` : '', next: (p.next || '').replace(/^▶\s*(Jetzt:\s*)?/, '').replace(/\[\[(?:[^\]|]*\/)?([^\]|]+)(?:\|[^\]]*)?\]\]/g, '$1') }));
     out.append(el('div', 'rlabel', 'Stand aller Projekte · Klick öffnet den Wiedereinstieg-Bericht'));
     const g = el('div', 'jvstand');
     for (const p of ps) {
@@ -186,7 +188,7 @@
       r.addEventListener('click', () => stand(p.name));
       g.append(r);
     }
-    if (!ps.length) g.append(el('p', 'muted', 'Kein Check-up vorhanden.'));
+    if (!ps.length) g.append(el('p', 'muted', 'Noch keine Projekte.'));
     out.append(g);
   }
 

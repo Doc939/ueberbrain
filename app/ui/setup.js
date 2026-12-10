@@ -162,7 +162,7 @@
       const d = mk('details'); d.append(mk('summary', 'muted', 'Prompt ansehen'), mk('pre', 'su-wcode', text));
       box.append(d);
       box.append(mk('div', 'su-wlabel', '3 · Mit der KI durchgehen'));
-      box.append(mk('p', 'muted', 'Beantworte ihre Fragen. Wenn sie fertig ist, komm hierher zurück und klick „Weiter“ – Überbrain prüft dann alles.'));
+      box.append(mk('p', 'muted', 'Beantworte ihre Fragen. Wenn sie fertig ist, komm hierher zurück und klick „Prüfen“ – Überbrain prüft dann alles.'));
     };
     for (const a of AIS) {
       const t = mk('button', null, a.name);

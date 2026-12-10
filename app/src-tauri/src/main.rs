@@ -18,7 +18,7 @@ const TEXT_EXT: &[&str] = &[
     "csv", "rs", "sh", "bat", "cmd", "ini", "log", "xml", "canvas",
 ];
 
-/// Vault-Ordner: Umgebungsvariable UEBERBRAIN_VAULT, sonst <Home>/Documents/AI-Workspace.
+/// Vault-Ordner: Umgebungsvariable UEBERBRAIN_VAULT, sonst <Home>/Documents/Ueberbrain.
 // ---------- Phase 6: Einstellungen, Vorlage, Erststart ----------
 
 /// Benutzerordner (Windows: USERPROFILE, macOS/Linux: HOME).
@@ -59,7 +59,7 @@ fn config_save(vault: &Path, name: &str) -> Result<(), String> {
 }
 
 fn default_vault() -> Option<PathBuf> {
-    home_dir().map(|h| h.join("Documents").join("AI-Workspace"))
+    home_dir().map(|h| h.join("Documents").join("Ueberbrain"))
 }
 
 /// Name des Menschen, auf den Aufträge warten ("wartet auf <Name>").
@@ -236,6 +236,14 @@ fn write_template(dir: &Path, name: &str) -> Result<(), String> {
         fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
         let text = content.replace("{{PROMPT}}", PROMPT_NEU.trim_end());
         fs::write(&p, fill(&text, name, dir)).map_err(|e| e.to_string())?;
+    }
+    // Neue Vaults: jede KI findet über ihre Regeldatei zu START-HERE.md
+    for (agent, file) in RULE_FILES {
+        let p = dir.join(file);
+        if !p.exists() {
+            let text = format!("# {agent}\n\nLies zuerst `START-HERE.md`. Alle Regeln für diesen Vault stehen nur dort.\n");
+            fs::write(&p, text).map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }
@@ -4504,7 +4512,7 @@ Text
         let c = setup_check_in(&dir);
         assert_eq!(c.mode, "standard");
         let get = |l: &str| c.checks.iter().find(|x| x.label == l).map(|x| x.ok).unwrap();
-        assert_eq!((get("Todos"), get("Regeln für KIs"), get("Verweis bei deiner KI"), get("Eigene Richtlinien")), (Some(true), Some(true), Some(false), Some(false)));
+        assert_eq!((get("Todos"), get("Regeln für KIs"), get("Verweis bei deiner KI"), get("Eigene Richtlinien")), (Some(true), Some(true), Some(true), Some(false)));
         let _ = fs::remove_dir_all(&dir);
     }
 
