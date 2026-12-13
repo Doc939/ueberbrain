@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod chat;
+mod mobil;
 mod terminal;
 
 use pulldown_cmark::{html, Options, Parser};
@@ -60,9 +61,24 @@ fn config_get(key: &str) -> Option<String> {
 }
 
 fn config_save(vault: &Path, name: &str) -> Result<(), String> {
+    config_set("vault", &vault.display().to_string())?;
+    config_set("name", name)
+}
+
+/// Eine Zeile "key=…" setzen (leer = entfernen); andere Einstellungen bleiben erhalten.
+fn config_set(key: &str, value: &str) -> Result<(), String> {
     let p = config_path().ok_or("Einstellungsordner nicht gefunden")?;
     fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
-    fs::write(&p, format!("vault={}\nname={}\n", vault.display(), name)).map_err(|e| e.to_string())
+    let old = fs::read_to_string(&p).unwrap_or_default();
+    let mut lines: Vec<String> = old
+        .lines()
+        .filter(|l| !l.trim().is_empty() && l.split_once('=').map(|(k, _)| k.trim()) != Some(key))
+        .map(String::from)
+        .collect();
+    if !value.trim().is_empty() {
+        lines.push(format!("{key}={}", value.trim()));
+    }
+    fs::write(&p, lines.join("\n") + "\n").map_err(|e| e.to_string())
 }
 
 fn default_vault() -> Option<PathBuf> {
@@ -505,12 +521,17 @@ fn open_link(url: String) -> Result<(), String> {
     if !url.starts_with("https://github.com/Doc939/ueberbrain/") || url.chars().any(|c| c.is_whitespace() || c == '"' || c == '&' || c == '|' || c == '^') {
         return Err("Link nicht erlaubt".into());
     }
+    open_in_browser(&url)
+}
+
+/// Link im Standardbrowser öffnen. Aufrufer prüfen die Adresse vorher.
+fn open_in_browser(url: &str) -> Result<(), String> {
     #[cfg(windows)]
-    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
     #[cfg(target_os = "macos")]
-    let r = std::process::Command::new("open").arg(&url).spawn();
+    let r = std::process::Command::new("open").arg(url).spawn();
     #[cfg(all(not(windows), not(target_os = "macos")))]
-    let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    let r = std::process::Command::new("xdg-open").arg(url).spawn();
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
@@ -4269,7 +4290,8 @@ fn main() {
             step_state, step_continue, step_done, order_answer,
             hub_load, hub_save, hub_note, hub_prompt, hub_ai, hub_parse,
             terminal::term_open, terminal::term_write, terminal::term_resize, terminal::term_close, terminal::term_handoff, terminal::term_dirs, terminal::codex_limits, terminal::gemini_usage,
-            chat::chat_turn, chat::chat_cancel
+            chat::chat_turn, chat::chat_cancel,
+            mobil::mobil_check, mobil::mobil_url, mobil::mobil_save, mobil::mobil_open
         ])
         .build(tauri::generate_context!())
         .expect("Ordo konnte nicht starten")

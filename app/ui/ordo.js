@@ -176,6 +176,9 @@
     const setupBtn = el('button', 'btn small', 'Einrichtung öffnen');
     setupBtn.addEventListener('click', async () => { closeSettings(); window.UBSetup?.show(await invoke('setup_info')); });
     body.append(group('Vault & Einrichtung', row('Vault', check?.checks?.[0]?.hint || '–', setupBtn), ruleRow));
+    const mobBtn = el('button', 'btn small', 'Öffnen');
+    mobBtn.addEventListener('click', () => { closeSettings(); openMobil(); });
+    body.append(group('Ordo Mobil', row('Ordo auf dem Handy', 'Link, Verbindungscheck und Einrichtung', mobBtn)));
 
     const updBtn = el('button', 'btn small', 'Nach Updates suchen');
     updBtn.addEventListener('click', async () => { updBtn.disabled = true; const r = await checkUpdate(true); updBtn.disabled = false; if (!r) toast('Ordo ist aktuell'); });
@@ -192,6 +195,147 @@
   $('settingsBtn')?.addEventListener('click', () => ($('settingsSheet') ? closeSettings() : openSettings()));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settingsSheet')) closeSettings(); });
   window.UBSettings = { open: openSettings, close: closeSettings };
+
+  // ---------- Ordo Mobil: Link zur Handy-Version, Verbindungscheck, Einrichtung ----------
+  const PHONE = '<svg viewBox="0 0 24 24"><path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M11 4h2"/><path d="M12 17v.01"/></svg>';
+  function mobilBadge(state) {
+    const c = $('cntMobil'), b = $('mobilBtn');
+    if (!c || !b) return;
+    const neu = !LS.get('ub.mobilSeen') && !state?.url;
+    const bad = state?.url && !state.ready;
+    c.textContent = bad ? '!' : neu ? 'neu' : '';
+    c.classList.toggle('warn', !!(bad || neu));
+    b.title = bad ? 'Ordo Mobil – Verbindung prüfen' : 'Ordo Mobil – Ordo auf dem Handy';
+  }
+  let mobilLast = 0;
+  async function mobilWatch(force) {
+    if (!force && Date.now() - mobilLast < 15 * 60000) return;
+    mobilLast = Date.now();
+    const url = await invoke('mobil_url').catch(() => null);
+    if (!url) { mobilBadge(null); return; }
+    mobilBadge(await invoke('mobil_check').catch(() => ({ url, ready: false })));
+  }
+  setTimeout(() => mobilWatch(true), 8000);
+  setInterval(mobilWatch, 60000);
+
+  function mobilPrompt(vault) {
+    return `Richte für meinen Ordo-Vault (${vault || 'mein Vault-Ordner'}) den Abgleich mit GitHub ein, damit Ordo Mobil auf dem Handy dieselben Daten sieht:\n`
+      + '1. Falls noch nicht geschehen: Git im Vault einrichten, ein PRIVATES GitHub-Repository anlegen (frag mich nach dem Namen) und verbinden.\n'
+      + '2. Einen automatischen Abgleich alle 5 Minuten einrichten: Änderungen committen, dann „git pull --rebase“, dann „git push“ (Windows: geplante Aufgabe, Mac: launchd). Bei Konflikten nichts überschreiben, sondern mich fragen.\n'
+      + 'Keine Passwörter oder Schlüssel in Dateien schreiben. Erklär mir jeden Schritt kurz und frag vor dem ersten Hochladen. Sag mir am Ende, wie das Repository heißt.';
+  }
+
+  async function openMobil() {
+    closeMobil();
+    LS.set('ub.mobilSeen', '1');
+    const ov = el('div', 'osheet');
+    ov.id = 'mobilSheet';
+    const card = el('div', 'ocard');
+    ov.append(card);
+    ov.addEventListener('mousedown', (e) => { if (e.target === ov) closeMobil(); });
+    const head = el('div', 'ohead');
+    const x = el('button', 'oclose', '×');
+    x.title = 'Schließen (Esc)';
+    x.addEventListener('click', closeMobil);
+    head.append(el('h2', null, 'Ordo Mobil'), el('span', 'spacer'), x);
+    const body = el('div', 'obody');
+    card.append(head, body);
+    document.body.append(ov);
+    $('mobilBtn')?.classList.add('on');
+
+    body.append(el('p', 'small muted mobintro', 'Ordo für unterwegs: sehen, was jetzt dran ist, schnell etwas festhalten, KIs antworten und abhaken. Ordo Mobil nutzt denselben Vault – der Weg läuft über GitHub: Ordo schreibt in den Vault, der Vault gleicht sich automatisch mit GitHub ab, Ordo Mobil liest und schreibt dort.'));
+
+    // Adresse
+    const url = await invoke('mobil_url').catch(() => null);
+    if (!ov.isConnected) return;
+    const linkBox = el('div');
+    if (url) {
+      const open = el('button', 'btn small primary', 'Öffnen');
+      open.addEventListener('click', async () => { try { await invoke('mobil_open'); } catch (e) { toast(String(e), true); } });
+      const copy = el('button', 'btn small', 'Link kopieren');
+      copy.addEventListener('click', () => copyText(url, copy));
+      const ctl = el('div', 'mobbtns');
+      ctl.append(copy, open);
+      const r = row('Adresse', null, ctl);
+      const a = el('div', 'small mobaddr', url);
+      a.setAttribute('translate', 'no');
+      r.querySelector('.orowt').append(a);
+      linkBox.append(group('Auf dem Handy', r, row('Aufs Handy holen', 'Adresse auf dem Handy öffnen (Link kopieren und dir schicken), anmelden, dann „Zum Home-Bildschirm“.', el('span'))));
+    }
+    body.append(linkBox);
+
+    // Verbindung
+    const status = el('div', 'mobsum small', 'Prüfe Verbindung …');
+    const list = el('ul', 'su-wcheck');
+    const again = el('button', 'btn small', 'Erneut prüfen');
+    const conn = group('Verbindung', status);
+    conn.querySelector('.ogbox').append(list);
+    const foot = el('div', 'mobfoot');
+    foot.append(again);
+    conn.append(foot);
+    body.append(conn);
+
+    // Einrichtung
+    const info = await invoke('setup_info').catch(() => ({}));
+    const steps = el('details', 'mobsetup');
+    const sum = el('summary', null, 'So richtest du Ordo Mobil ein');
+    const ol = el('ol', 'mobsteps');
+    const step = (t, d, ...extra) => { const li = el('li'); li.append(el('b', null, t), el('div', 'small muted', d), ...extra); ol.append(li); return li; };
+    const pBtn = el('button', 'btn small', 'Prompt für deine KI kopieren');
+    pBtn.addEventListener('click', () => copyText(mobilPrompt(info?.vault), pBtn));
+    step('Vault bei GitHub sichern', 'Der Vault-Ordner wird ein privates GitHub-Repository. Das ist die Brücke zwischen PC und Handy. Deine KI kann das für dich erledigen:', pBtn);
+    step('Automatisch abgleichen', 'Alle paar Minuten lädt der PC Änderungen hoch und holt neue vom Handy. Ist im Prompt oben schon enthalten. Läuft nur, solange der PC an ist.');
+    step('Ordo Mobil bereitstellen', 'Die Web-App läuft kostenlos bei Vercel und liest deinen Vault über GitHub. Sie braucht drei Einstellungen: GITHUB_REPO (dein Repository), GITHUB_TOKEN (Zugriffsschlüssel nur für dieses Repository, Inhalte lesen und schreiben) und APP_PASSWORD (dein Passwort für Ordo Mobil). Schlüssel trägst du nur bei Vercel ein, nie in eine Datei.');
+    const inp = el('input', 'mobinput');
+    inp.type = 'url';
+    inp.placeholder = 'https://dein-ordo.vercel.app';
+    inp.value = url || '';
+    inp.setAttribute('translate', 'no');
+    const save = el('button', 'btn small primary', 'Speichern');
+    const saveIt = async () => {
+      save.disabled = true;
+      try { await invoke('mobil_save', { url: inp.value }); toast(inp.value.trim() ? 'Adresse gespeichert' : 'Adresse entfernt'); mobilLast = 0; openMobil(); }
+      catch (e) { save.disabled = false; toast(String(e), true); }
+    };
+    save.addEventListener('click', saveIt);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveIt(); });
+    const irow = el('div', 'mobinrow');
+    irow.append(inp, save);
+    step('Adresse hier eintragen', 'Die Adresse, unter der Ordo Mobil läuft. Danach prüft Ordo die Verbindung.', irow);
+    step('Aufs Handy holen', 'Adresse auf dem Handy in Safari bzw. Chrome öffnen, mit deinem Passwort anmelden und über Teilen „Zum Home-Bildschirm“ hinzufügen.');
+    step('Optional: Mitteilungen', 'In Ordo Mobil unter KI auf „Einschalten“ tippen. Dann meldet sich dein Handy, sobald eine KI auf dich wartet. Auf dem iPhone geht das nur, wenn Ordo Mobil vom Home-Bildschirm geöffnet wird.');
+    steps.append(sum, ol);
+    body.append(steps);
+
+    async function run() {
+      again.disabled = true;
+      status.textContent = 'Prüfe Verbindung …';
+      status.className = 'mobsum small';
+      list.replaceChildren();
+      const res = await invoke('mobil_check').catch((e) => ({ error: String(e) }));
+      if (!ov.isConnected) return;
+      again.disabled = false;
+      if (res.error) { status.textContent = res.error; status.classList.add('bad'); return; }
+      for (const c of res.checks) {
+        const li = el('li', c.ok === true ? 'ok' : c.ok === false ? 'bad' : 'info');
+        const hint = el('span', 'muted', ' ' + c.hint);
+        li.append(el('span', 'su-wico', c.ok === true ? '✓' : c.ok === false ? '✗' : '•'), el('b', null, c.label), hint);
+        list.append(li);
+      }
+      status.textContent = res.ready
+        ? '✓ Verbunden – Änderungen erscheinen nach wenigen Minuten auf dem anderen Gerät.'
+        : res.url ? 'Noch nicht alles verbunden – die Schritte unten helfen.' : 'Noch nicht eingerichtet – so geht’s, Schritt für Schritt:';
+      status.classList.add(res.ready ? 'ok' : 'bad');
+      steps.open = !res.ready;
+      mobilBadge(res);
+    }
+    again.addEventListener('click', run);
+    run();
+  }
+  function closeMobil() { $('mobilSheet')?.remove(); $('mobilBtn')?.classList.remove('on'); }
+  $('mobilBtn')?.addEventListener('click', () => ($('mobilSheet') ? closeMobil() : openMobil()));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('mobilSheet')) closeMobil(); });
+  window.UBMobil = { open: openMobil, close: closeMobil, icon: PHONE };
 
   // ---------- Hilfe „?“ auf jeder Seite (W3) ----------
   const HELP = {

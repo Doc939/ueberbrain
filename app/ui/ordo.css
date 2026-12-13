@@ -190,3 +190,20 @@ body.insetup #bar #crumb { visibility: hidden; }
 
 /* Eingeklappte Leiste: Theme-Breite nicht erzwingen */
 html[data-theme] body.railmini #rail:not(:hover) { width: 58px; }
+
+/* Ordo Mobil: Link, Verbindungscheck, Einrichtung */
+.mobintro { margin: 0 0 14px; line-height: 1.5; }
+.mobaddr { font-family: var(--mono, ui-monospace, monospace); color: var(--ink); word-break: break-all; margin-top: 2px; }
+.mobbtns { display: flex; gap: 6px; flex-shrink: 0; }
+.mobsum { padding: 11px 14px; }
+.mobsum.ok { color: var(--ok); }
+.mobsum.bad { color: var(--ink); }
+#mobilSheet .su-wcheck { margin: 0; border-radius: 0 0 14px 14px; }
+.mobfoot { display: flex; justify-content: flex-end; margin-top: 8px; }
+.mobsetup { margin-top: 18px; }
+.mobsetup summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.mobsteps { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 12px; }
+.mobsteps li > b { display: block; margin-bottom: 2px; }
+.mobsteps li .btn { margin-top: 6px; }
+.mobinrow { display: flex; gap: 8px; margin-top: 6px; }
+.mobinput { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--raise); color: var(--ink); font: inherit; }
