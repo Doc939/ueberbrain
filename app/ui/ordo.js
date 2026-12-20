@@ -68,7 +68,7 @@
     if (!ps.length) list.append(el('p', 'muted', 'Noch keine Projekte.'));
     w.append(list, el('div', 'kisub', 'Technik'));
     const t = el('div', 'devtech');
-    t.append(el('div', 'small', 'Version: ' + (version || '?')), el('div', 'small', 'Vault: ' + (info.vault || '–')));
+    t.append(el('div', 'small', 'Version: ' + (version || '?')), el('div', 'small', 'Ordner: ' + (info.vault || '–')));
     w.append(t);
   }
   $('devBtn')?.addEventListener('click', showDev);
@@ -141,7 +141,8 @@
     body.append(group('Allgemein',
       row('Sprache', 'Deine Notizen werden nie übersetzt.', seg([['de', 'Deutsch'], ['en', 'English']], window.UBLang?.lang || 'de', (v) => window.UBLang.set(v))),
       row('Erscheinungsbild', null, seg([['auto', 'Wie Gerät'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], window.UBHome?.getMode?.() || 'auto', (v) => window.UBHome?.setMode(v))),
-      row('Design anpassen', 'Akzentfarbe, Dichte, Bausteine auf Home', (() => { const b = el('button', 'btn', 'Design öffnen'); b.addEventListener('click', () => { closeSettings(); window.UBHome?.design(); }); return b; })()),
+      row('Alle Bereiche in der Leiste', 'Sonst erscheinen KI, Terminal, Zusammenhänge und Handy erst, wenn du sie brauchst.', sw(!!window.OrdoRail?.isAll(), (on) => window.OrdoRail?.showAll(on))),
+      row('Design anpassen', 'Hintergrund, Oberfläche und Farbpalette', (() => { const b = el('button', 'btn', 'Design öffnen'); b.addEventListener('click', () => { closeSettings(); (window.VistaLook ? window.VistaLook.open() : window.UBHome?.design()); }); return b; })()),
     ));
 
     const affHint = personal?.aff_file ? 'Datei: ' + personal.aff_file : 'Noch keine Datei – unten unter Prompts „Affirmationen & Ziele“ kopieren.';
@@ -160,11 +161,11 @@
     const P = [
       ['affirmationen', 'Affirmationen & Ziele', 'Die KI fragt dich nach Zielen und Wünschen, schreibt passende Affirmationen und legt die Dateien an.'],
       ['richtlinien', 'Eigene Richtlinien', 'Die KI fragt, wie du arbeitest, und schreibt MEINE-ARBEITSWEISE.md.'],
-      ['uebernahme', 'Vorhandenen Vault verbinden', 'Die KI ordnet deine bestehenden Ordner zu, ohne etwas zu verschieben.'],
-      ['neu', 'Neuen Vault einrichten', 'Die KI richtet einen leeren Vault mit dir ein.'],
+      ['uebernahme', 'Vorhandenen Ordner verbinden', 'Die KI ordnet deine bestehenden Ordner zu, ohne etwas zu verschieben.'],
+      ['neu', 'Neuen Ordner einrichten', 'Die KI richtet einen leeren Ordner mit dir ein.'],
     ];
     const prows = P.filter(([k]) => prompts?.[k]).map(([k, t, d]) => { const b = el('button', 'btn small', 'Kopieren'); b.addEventListener('click', () => copyText(prompts[k], b)); return row(t, d, b); });
-    body.append(group('Prompts für deine KI', ...prows, prows.length ? null : el('p', 'small muted', 'Erst einen Vault verbinden.')));
+    body.append(group('Prompts für deine KI', ...prows, prows.length ? null : el('p', 'small muted', 'Erst einen Ordner verbinden.')));
 
     const rule = check?.checks?.find((c) => c.label === 'Regel: Arbeit festhalten');
     let ruleRow = null;
@@ -175,7 +176,9 @@
     }
     const setupBtn = el('button', 'btn small', 'Einrichtung öffnen');
     setupBtn.addEventListener('click', async () => { closeSettings(); window.UBSetup?.show(await invoke('setup_info')); });
-    body.append(group('Vault & Einrichtung', row('Vault', check?.checks?.[0]?.hint || '–', setupBtn), ruleRow));
+    const trustBtn = el('button', 'btn small', 'Ansehen');
+    trustBtn.addEventListener('click', () => { closeSettings(); window.OrdoTrust?.show(); });
+    body.append(group('Ordner & Einrichtung', row('Ordner', check?.checks?.[0]?.hint || '–', setupBtn), row('Was darf die KI?', 'Rechte, wohin Daten gehen, wo alles protokolliert wird', trustBtn), ruleRow));
     const mobBtn = el('button', 'btn small', 'Öffnen');
     mobBtn.addEventListener('click', () => { closeSettings(); openMobil(); });
     body.append(group('Ordo Mobil', row('Ordo auf dem Handy', 'Link, Verbindungscheck und Einrichtung', mobBtn)));
@@ -496,6 +499,12 @@
     };
     step();
   }
-  setTimeout(() => { if (LS.get('ub.tour', '') === '' && !document.body.classList.contains('insetup')) tour(false); }, 2200);
+  // Tour erst, wenn ein Ordner verbunden ist und die Einrichtung nicht offen ist
+  setTimeout(async () => {
+    // Loop 3: Solange die Checkliste „Erste Schritte“ sichtbar ist, übernimmt sie die Einführung – keine Tour obendrauf
+    if (LS.get('ub.tour', '') !== '' || document.body.classList.contains('insetup') || window.UBSetup?.pending?.() || (window.OrdoChecklist && localStorage.getItem('ordo.check.hide') !== '1')) return;
+    const info = await invoke('setup_info').catch(() => ({}));
+    if (info.vault) tour(false);
+  }, 2200);
   window.UBTour = tour;
 })();

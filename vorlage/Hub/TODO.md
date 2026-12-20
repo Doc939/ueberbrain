@@ -3,8 +3,6 @@
 ## Index der Projekte
 | Projekt | Aufgaben | Stand |
 |---|---|---|
-| Beispiel | [[Projects/Beispiel/TASKS]] | Vorlage, zum Ausprobieren |
+| Beispiel | [[Projects/Beispiel/TASKS]] | Zum Ausprobieren – danach als fertig markieren |
 
 ## Lose Todos
-- [ ] Ordo kennenlernen: in der linken Leiste Heute, Projekte, Todos, Ideen, KI und Graph ausprobieren (Strg+K sucht überall)
-- [ ] [[KI-EINRICHTUNG]] mit einer KI durchgehen

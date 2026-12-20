@@ -9,7 +9,7 @@ ziel: Zeigen, wie eine Roadmap in Ordo aussieht
 - [ ] Erste echte Aufgabe erledigt
 
 ## Nächster Schritt
-▶ Jetzt: Eine Aufgabe in [[Projects/Beispiel/TASKS]] abhaken.
+▶ Jetzt: Im Projekt „Beispiel“ eine Aufgabe abhaken.
 
 ## Verlauf
 - Projekt aus der Ordo-Vorlage angelegt.

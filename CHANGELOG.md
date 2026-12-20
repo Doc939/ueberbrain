@@ -1,0 +1,32 @@
+# Changelog
+
+## 0.4.0 – Ordo Vista
+
+Neues Design und neue Startseite. Alle Funktionen aus 0.3 bleiben erhalten.
+
+### Neu
+- **Vista-Design**: ruhige Oberfläche mit Glasflächen über einer Berglandschaft, hell und dunkel.
+- **Aussehen** (Paletten-Knopf in der Leiste): neun Hintergründe (Berge, Dämmerung, Ozean, Wald, Wüste, Polarlicht, Graphit, Hell oder ein eigenes Bild), drei Oberflächen (Glas, Matt, Glänzend) und sechs Farbpaletten.
+- **Projekte im Fokus** auf der Startseite: Jedes Projekt bekommt eine Art – *Arbeiten* (Fortschritt, nächster Schritt), *Überwachen* (arbeitet gerade eine KI, letzte Änderung) oder *Ziel* (Etappe aus der Roadmap). Die Auswahl liegt im Vault unter `Hub/Vista/Fokus.json`.
+- **Anpassbare Startseite und Projektseiten**: Bausteine ziehen, hinzufügen, entfernen, rückgängig machen. Die Anordnung wird im Vault gespeichert (`Hub/Vista/`).
+- **Projekt-Notizblock** schreibt in `NOTIZEN.md` im Projektordner.
+- **Notizen direkt bearbeiten** mit Schutz vor Überschreiben, wenn die Datei inzwischen woanders geändert wurde.
+- **Suche als Befehlspalette** (Strg+K): Seiten, Projekte und Notizen, mit Pfeiltasten bedienbar; Protokolle stehen hinten.
+- **Neuer KI-Auftrag direkt im Projekt** anlegen.
+- **Rückgängig** nach dem Abhaken auf der Startseite.
+- **Projektart** dauerhaft oder *Mit Ziel* (Ziel und Monat), jederzeit über den Chip im Projektkopf festlegbar und änderbar; liegt in `Hub/Vista/Projektarten.json`.
+- **Fortschrittsringe** auf Fokus-Karten, Projektkacheln, Board und Projektseite.
+- **Terminal**: Reiter zeigen, ob eine KI arbeitet oder Neues hat; Wechsel mit Alt+1 … 9 und Strg+Tab.
+- **Gruppenchat**: mehrere KIs an einem Projekt; **Dirigenten-Chat** für KIs in verschiedenen Projekten mit einer Karte je KI. Nachrichten gehen nur an laufende KIs, der Verlauf liegt in `Hub/Terminal/`.
+- **Graph „Projekte“**: ein Kreis je Projekt (Farbe = Bereich, Ring = Fortschritt), Linien zeigen, wie die Projekte zusammenhängen; „Alle Notizen“ mit Ordner-Filter.
+
+### Verbessert
+- Verständliche Meldungen statt Systemfehlern: Ordner nicht erreichbar, Datei in einem anderen Programm geöffnet, keine Berechtigung, Speicher voll.
+- Ordo prüft vor dem Start eines Auftrags, ob die gewählte KI installiert ist.
+- Erster Start: Die Tour wartet, bis ein Ordner verbunden ist; Seiten ohne Ordner führen zur Einrichtung.
+- Seitenwechsel mit sofortiger Rückmeldung; schmale Fenster (ab 900 px) und sehr breite Fenster sauber.
+- Wiki-Links im „nächsten Schritt“ werden als lesbarer Name angezeigt.
+- Englische Oberfläche vollständig übersetzt.
+
+### Behoben
+- Alte Notizen aus dem App-Speicher gingen verloren, wenn das Projekt schon eine `NOTIZEN.md` hatte.

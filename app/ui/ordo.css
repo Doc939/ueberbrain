@@ -207,3 +207,13 @@ html[data-theme] body.railmini #rail:not(:hover) { width: 58px; }
 .mobsteps li .btn { margin-top: 6px; }
 .mobinrow { display: flex; gap: 8px; margin-top: 6px; }
 .mobinput { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--raise); color: var(--ink); font: inherit; }
+/* Nutzertest 20.12.: Einrichtung */
+.su-prow{display:flex;gap:8px;align-items:center}
+.su-prow input{flex:1;min-width:0}
+.su-prow .btn{flex:none;white-space:nowrap}
+.su-phint{display:block;font-weight:400;margin-top:4px}
+.su-wcheck li.open .su-wico{color:var(--warn,#c9a227)}
+.su-skip{margin-top:14px}
+.su-skip .linkish{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.su-more{margin-top:14px}
+.su-more>summary{cursor:pointer;color:var(--muted);font-size:14px}

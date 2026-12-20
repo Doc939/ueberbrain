@@ -101,7 +101,7 @@
   // „Der Weg“ (Projektseite): Etappen untereinander, die aktuelle (oder gewählte) aufgeklappt mit Schritten
   function path(host, r, reload) {
     host.innerHTML = '';
-    host.append(el('div', 'rlabel', 'Der Weg'));
+    host.append(el('div', 'rlabel', 'Aufgaben'));
     if (!r.phases.length) { host.append(el('p', 'muted', 'Noch keine Etappen. In der Roadmap unter „## Meilensteine“ 3–6 Etappen als „### Phase 1 — Name“ anlegen.')); return; }
     const cur = r.finished ? r.phases.length - 1 : r.current - 1;
     const sel = picked[r.rel] ?? cur;
@@ -143,9 +143,7 @@
   function show(rel, name) {
     window.UBNav?.enter('goal:' + rel, () => show(rel, name));
     const w = api().begin('projects', 'Ziel › ' + name);
-    const back = el('a', 'linkish', '← Projekte');
-    back.addEventListener('click', () => api().showProjects());
-    w.append(back, el('h1', null, name));
+    w.append(el('h1', null, name));
     render(w, rel, 'Roadmap');
   }
 

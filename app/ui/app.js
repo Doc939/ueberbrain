@@ -33,7 +33,8 @@ function drawBack() {
   backBtn.disabled = !prev;
   const show = !!prev && !!nav.cur && !TOP[nav.cur.key];
   backBtn.hidden = !show;
-  if (show) backBtn.textContent = '← ' + navName(prev.key);
+  const label = show ? 'Zurück zu ' + navName(prev.key) : 'Zurück';
+  backBtn.title = label; backBtn.setAttribute('aria-label', label);
 }
 window.UBNav = {
   enter(key, restore) {
@@ -110,6 +111,7 @@ async function open(path) {
     current = note.path;
     crumb.textContent = note.path.replace(/\.md$/, '').split('/').join(' › ');
     noteEl.innerHTML = note.html; noteEl.setAttribute('translate', 'no');
+    if (note.kind === 'md') noteEl.prepend(editBar(note.path));
     showGraph(false);
     $('view').scrollTop = 0;
     wireLinks();
@@ -121,6 +123,52 @@ async function open(path) {
     noteEl.innerHTML = '';
     noteEl.append(el('p', 'err', 'Fehler: ' + e));
   }
+}
+
+window.UBOpen = (p) => open(p);
+
+/** Leiste über einer Notiz: „Bearbeiten“ schaltet auf Textfeld, Speichern mit Konfliktschutz. */
+function editBar(path) {
+  const bar = el('div', 'noteEdit');
+  const b = el('button', 'btn small', 'Bearbeiten');
+  b.title = 'Diese Notiz direkt in Ordo ändern (Strg+S speichert)';
+  b.addEventListener('click', () => editNote(path));
+  bar.append(b);
+  return bar;
+}
+
+async function editNote(path) {
+  let src, stamp;
+  try { [src, stamp] = await invoke('note_source', { rel: path }); } catch (e) { window.UBPanels?.toast(String(e), true); return; }
+  const wrap = el('div', 'noteEditor');
+  const ta = el('textarea', 'noteText');
+  ta.value = src; ta.spellcheck = true;
+  const row = el('div', 'noteEdit');
+  const hint = el('span', 'muted small', 'Markdown · Strg+S speichert · Esc bricht ab');
+  const cancel = el('button', 'btn small', 'Abbrechen');
+  const save = el('button', 'btn small primary', 'Speichern');
+  let armed = false;
+  const leave = () => {
+    if (ta.value === src || armed) { open(path); return; }
+    armed = true; cancel.textContent = 'Wirklich verwerfen?';
+    setTimeout(() => { armed = false; cancel.textContent = 'Abbrechen'; }, 3000);
+  };
+  const doSave = async () => {
+    save.disabled = true;
+    try { stamp = await invoke('note_save', { rel: path, text: ta.value, stamp }); src = ta.value; window.UBPanels?.toast('Gespeichert'); open(path); }
+    catch (e) { save.disabled = false; window.UBPanels?.toast(String(e), true); }
+  };
+  cancel.addEventListener('click', leave);
+  save.addEventListener('click', doSave);
+  ta.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); doSave(); }
+    if (e.key === 'Escape') { e.preventDefault(); leave(); }
+  });
+  row.append(hint, cancel, save);
+  wrap.append(row, ta);
+  noteEl.replaceChildren(wrap);
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(360, ta.scrollHeight + 4) + 'px'; };
+  ta.addEventListener('input', fit); fit(); ta.focus();
 }
 
 function wireLinks() {
@@ -151,29 +199,85 @@ q.addEventListener('input', () => {
 q.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { q.value = ''; runSearch(); q.blur(); }
   // Enter = an Jarvis (Merk dir …, Stand …, Fragen); Treffer öffnet man per Klick
-  if (e.key === 'Enter' && q.value.trim()) { const t = q.value.trim(); q.value = ''; runSearch(); window.UBJarvisRun?.(t); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); markHit(hitSel + (e.key === 'ArrowDown' ? 1 : -1)); }
+  if (e.key === 'Enter' && q.value.trim()) {
+    e.preventDefault();
+    const rows = hitRows();
+    if (e.shiftKey || !rows.length || resultsEl.hidden) { const t = q.value.trim(); q.value = ''; runSearch(); window.UBJarvisRun?.(t); }
+    else rows[Math.max(0, hitSel)]._go();
+  }
 });
 q.addEventListener('focus', () => { if (q.value.trim().length >= 2) resultsEl.hidden = false; });
 q.addEventListener('blur', () => setTimeout(() => { resultsEl.hidden = true; }, 200));
 
+/** Suche = Befehlspalette: Projekte und Seiten zuerst, dann Notizen; Protokolle hinten. Pfeiltasten + Enter. */
+const PAGES = [
+  ['Startseite', () => window.UBPanels?.home()],
+  ['Projekte', () => window.UBPanels?.api.showProjects()],
+  ['Todos', () => window.UBPanels?.api.showTodos()],
+  ['Ideen', () => window.UBPanels?.api.showIdeas()],
+  ['KI-Aufträge', () => window.UBPanels?.api.showOrders()],
+  ['Chats & Terminal', () => window.UBTerminal?.toggle(true)],
+  ['Einstellungen', () => window.UBSettings?.open()],
+];
+let projCache = null, hitSel = -1;
+const noisy = (p) => /^(CHANGE-LOG|ACTIVE-WORK|Archive|Setup\/Auftrag-Waechter\/logs)/i.test(p) || /(^|\/)(DAILY-CHECKUP|UEBERSICHT)\./.test(p);
+function hitRows() { return [...resultsEl.querySelectorAll('.hit')]; }
+function markHit(n) {
+  const rows = hitRows();
+  if (!rows.length) return;
+  hitSel = (n + rows.length) % rows.length;
+  rows.forEach((r, k) => r.classList.toggle('sel', k === hitSel));
+  rows[hitSel].scrollIntoView({ block: 'nearest' });
+}
+function hitRow(kind, title, sub, go) {
+  const d = el('div', 'hit');
+  d.append(el('span', 'hsKind', kind));
+  const b = el('div', 'hsBody');
+  b.append(el('div', 't', title));
+  if (sub) b.append(el('div', 'p', sub));
+  d.append(b);
+  d._go = () => { resultsEl.hidden = true; q.value = ''; q.blur(); go(); };
+  d.addEventListener('mousedown', (ev) => { ev.preventDefault(); d._go(); });
+  return d;
+}
+
 async function runSearch() {
   const text = q.value.trim();
+  hitSel = -1;
   if (text.length < 2) { resultsEl.hidden = true; return; }
+  const low = text.toLowerCase();
+  if (!projCache) { try { projCache = (await invoke('projects')).map((p) => p.name); } catch { projCache = []; } }
   const hits = await invoke('search', { query: text });
+  if (q.value.trim() !== text) return; // veraltet
   resultsEl.innerHTML = '';
-  const j = el('div', 'hit jv1');
-  j.append(el('div', 'p', 'Enter → Jarvis'), el('div', 't', '› ' + text));
-  j.addEventListener('mousedown', (ev) => { ev.preventDefault(); q.value = ''; resultsEl.hidden = true; window.UBJarvisRun?.(text); });
-  resultsEl.append(j);
-  resultsEl.append(el('div', 'muted', hits.length >= 200 ? '200+ Treffer (erste 200)' : hits.length + ' Treffer'));
-  for (const h of hits) {
-    const d = el('div', 'hit');
-    d.append(el('div', 'p', h.path + (h.line ? ':' + h.line : '')));
-    if (h.text) d.append(el('div', 't', h.text));
-    d.addEventListener('mousedown', (ev) => { ev.preventDefault(); resultsEl.hidden = true; q.blur(); open(h.path); });
-    resultsEl.append(d);
+  const head = (t) => resultsEl.append(el('div', 'hsec', t));
+  const projs = projCache.filter((n) => n.toLowerCase().includes(low)).slice(0, 5);
+  const pages = PAGES.filter(([n]) => n.toLowerCase().includes(low));
+  if (projs.length || pages.length) {
+    head('Springen zu');
+    for (const n of projs) resultsEl.append(hitRow('Projekt', n, '', () => window.UBPanels?.api.showProject(n)));
+    for (const [n, f] of pages) resultsEl.append(hitRow('Seite', n, '', f));
   }
-  resultsEl.hidden = document.activeElement !== q;
+  const main = hits.filter((h) => !noisy(h.path)), rest = hits.filter((h) => noisy(h.path));
+  const files = [];
+  const seen = new Set();
+  for (const h of main) { if (!seen.has(h.path)) { seen.add(h.path); files.push(h); } }
+  if (files.length) {
+    head('Notizen · ' + (hits.length >= 200 ? '200+' : hits.length) + ' Treffer');
+    for (const h of files.slice(0, 30)) {
+      const name = h.path.split('/').pop().replace(/\.md$/, '');
+      resultsEl.append(hitRow('Notiz', name, (h.text ? h.text.trim() + ' · ' : '') + h.path + (h.line ? ':' + h.line : ''), () => open(h.path)));
+    }
+  }
+  if (rest.length) {
+    head('Protokolle');
+    for (const h of rest.slice(0, 8)) resultsEl.append(hitRow('Log', (h.text || '').trim() || h.path, h.path + (h.line ? ':' + h.line : ''), () => open(h.path)));
+  }
+  head('Oder als Befehl an Ordo');
+  resultsEl.append(hitRow('Befehl', '› ' + text, 'z. B. „Merk dir …“ oder „Wie ist der Stand?“ – Ordo legt es ab oder fragt deine KI (Umschalt+Enter)', () => window.UBJarvisRun?.(text)));
+  resultsEl.hidden = false;
+  markHit(0);
 }
 
 backBtn.addEventListener('click', goBack);
@@ -220,9 +324,13 @@ async function showSetup(info) {
     $('vault').textContent = 'Vault: ' + (await invoke('vault_info'));
     $('vault').title = 'Klicken: Einrichtung (Vault wechseln, KI verbinden, prüfen, Richtlinien)';
     $('vault').addEventListener('click', async () => showSetup(await invoke('setup_info')));
-    renderTree(await invoke('tree'), treeEl);
+    const tree = await invoke('tree');
+    renderTree(tree, treeEl);
     await window.UBLoadLayout();
-    if (window.UBSetup?.pending()) window.UBSetup.show();
+    // Leerer Ordner (z. B. frisch angelegt): direkt zur Einrichtung statt Fehlermeldung + Tour (Nutzertest 20.12.)
+    const empty = Array.isArray(tree) ? tree.length === 0 : !(tree?.children || []).length;
+    if (empty && window.UBSetup) { const info = await invoke('setup_info'); window.UBSetup.show({ ...info, empty: true }, 0); }
+    else if (window.UBSetup?.pending()) window.UBSetup.show();
     else if (window.UBPanels?.home) window.UBPanels.home(); else open('START-HERE.md');
     document.querySelector('.brand').addEventListener('click', () => window.UBPanels?.home());
   } catch (e) {

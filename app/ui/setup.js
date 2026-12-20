@@ -6,14 +6,14 @@
   const STEPS = ['Willkommen', 'Ordner', 'KI verbinden', 'Prüfen', 'Richtlinien', 'Fertig'];
   const AIS = [
     { id: 'claude', name: 'Claude Code', start: (v) => `cd "${v}"\nclaude`, note: 'Oder im Claude-Desktop-Programm (Reiter „Code“) diesen Ordner wählen.' },
-    { id: 'codex', name: 'Codex', start: (v) => `cd "${v}"\ncodex`, note: 'Codex CLI im Terminal, im Vault-Ordner gestartet.' },
-    { id: 'gemini', name: 'Gemini CLI', start: (v) => `cd "${v}"\ngemini`, note: 'Gemini CLI im Terminal, im Vault-Ordner gestartet.' },
+    { id: 'codex', name: 'Codex', start: (v) => `cd "${v}"\ncodex`, note: 'Codex CLI im Terminal, im Ordo-Ordner gestartet.' },
+    { id: 'gemini', name: 'Gemini CLI', start: (v) => `cd "${v}"\ngemini`, note: 'Gemini CLI im Terminal, im Ordo-Ordner gestartet.' },
     { id: 'web', name: 'KI im Browser', start: null, note: 'ChatGPT, Claude.ai oder Gemini im Browser können keine Dateien schreiben. Sie geben dir fertige Blöcke, die du selbst in die genannten Dateien einfügst. Bei einem vorhandenen Vault zeigst du ihr zuerst deine Ordnerliste.' },
   ];
   const WHERE = [
-    ['Claude Code', 'CLAUDE.md im Vault', 'eine Zeile: „Lies zuerst START-HERE.md und MEINE-ARBEITSWEISE.md.“ · für alle Ordner: %USERPROFILE%\\.claude\\CLAUDE.md'],
-    ['Codex', 'AGENTS.md im Vault', 'dieselbe Zeile · für alle Ordner: %USERPROFILE%\\.codex\\AGENTS.md'],
-    ['Gemini CLI', 'GEMINI.md im Vault', 'dieselbe Zeile · für alle Ordner: %USERPROFILE%\\.gemini\\GEMINI.md'],
+    ['Claude Code', 'CLAUDE.md im Ordner', 'eine Zeile: „Lies zuerst START-HERE.md und MEINE-ARBEITSWEISE.md.“ · für alle Ordner: %USERPROFILE%\\.claude\\CLAUDE.md'],
+    ['Codex', 'AGENTS.md im Ordner', 'dieselbe Zeile · für alle Ordner: %USERPROFILE%\\.codex\\AGENTS.md'],
+    ['Gemini CLI', 'GEMINI.md im Ordner', 'dieselbe Zeile · für alle Ordner: %USERPROFILE%\\.gemini\\GEMINI.md'],
     ['ChatGPT', 'Einstellungen → Personalisierung → Benutzerdefinierte Hinweise', 'Inhalt von MEINE-ARBEITSWEISE.md einfügen (Chat-KIs lesen keine Dateien)'],
     ['Claude.ai / Claude-Chat', 'Einstellungen → Profil → Persönliche Präferenzen', 'oder als Anweisungen eines Projekts einfügen'],
   ];
@@ -30,6 +30,7 @@
 
   function btn(text, primary, onClick) {
     const b = mk('button', 'btn' + (primary ? ' primary' : ''), text);
+    if (text === '← Zurück') { b.classList.add('vnav'); b.innerHTML = "<svg aria-hidden=\"true\" focusable=\"false\" width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 4.5 7.5 12l7.5 7.5\"/></svg>"; b.setAttribute('aria-label','Vorheriger Schritt'); b.title='Vorheriger Schritt'; }
     b.addEventListener('click', onClick);
     return b;
   }
@@ -76,14 +77,17 @@
   // 1 · Willkommen
   function welcome() {
     const b = frame();
-    b.append(mk('h1', null, '🧠 Willkommen in Ordo'));
-    b.append(mk('p', null, 'Ordo zeigt deine Notizen, Projekte, Todos und Ideen an einem Ort und lässt KIs (Claude, Codex, Gemini, ChatGPT) direkt darin mitarbeiten.'));
+    const h = mk('h1', 'setupTitle');
+    const mark = document.querySelector('.vistaBrand .ordomark');
+    if (mark) h.append(mark.cloneNode(true));
+    h.append('Willkommen in Ordo');
+    b.append(h);
+    b.append(mk('p', null, 'Ordo zeigt deine Projekte, Aufgaben und Ideen an einem Ort. Wenn du willst, arbeiten KIs wie Claude, ChatGPT/Codex oder Gemini direkt darin mit.'));
     const ul = mk('ul', 'su-wlist');
     for (const t of [
-      'Deine Dateien bleiben normales Markdown – lesbar in Obsidian, VS Code oder jedem Editor.',
-      'Verweise statt Umzug: Ordo verschiebt nichts. Bei einem vorhandenen Vault legt es nur einen eigenen Ordner „Ordo/“ an.',
-      'Du kannst das Programm jederzeit löschen, ohne etwas zu verlieren.',
-      'Die Einrichtung macht eine KI deiner Wahl mit dir. Ordo gibt ihr den Prompt und prüft danach, ob alles geklappt hat.',
+      'Alles bleibt in einem normalen Ordner auf deinem Rechner, als einfache Textdateien. Kein Konto, keine Cloud.',
+      'Ordo verschiebt nichts. Du kannst das Programm jederzeit löschen, ohne etwas zu verlieren.',
+      'Für die KI-Hilfe brauchst du ein eigenes KI-Abo (z. B. Claude, ChatGPT oder Gemini). Ohne Abo funktioniert Ordo als Aufgaben- und Projektübersicht.',
     ]) ul.append(mk('li', null, t));
     b.append(ul);
     foot(b, null, 1, 'Los geht’s');
@@ -93,13 +97,13 @@
   function folder() {
     const b = frame();
     const info = st.info || {};
-    if (info.vault && !st.picked) st.kind = 'uebernahme'; // schon ein Ordner verbunden → vorhandenen nutzen
+    if (info.vault && !st.picked) st.kind = info.empty ? 'neu' : 'uebernahme'; // verbundener Ordner: leer → neu anlegen, sonst vorhandenen nutzen
     b.append(mk('h1', null, 'Wo liegen deine Notizen?'));
     const cards = mk('div', 'su-wcards');
     const pick = (kind) => { st.kind = kind; st.picked = true; cards.querySelectorAll('.su-wcard').forEach((c) => c.classList.toggle('on', c.dataset.k === kind)); path.value = kind === 'neu' ? (info.suggestion || '') : (info.vault || ''); };
     for (const [k, t, d] of [
       ['neu', 'Neu anfangen', 'Ich habe noch nichts. Ordo legt einen leeren Ordner mit Vorlage an.'],
-      ['uebernahme', 'Ich habe schon Notizen', 'Obsidian-Vault oder Ordner, mit dem ich schon mit KIs arbeite. Es wird nichts verschoben.'],
+      ['uebernahme', 'Ich habe schon Notizen', 'Zum Beispiel ein Obsidian-Ordner oder ein Ordner, in dem ich schon mit KIs arbeite. Es wird nichts verschoben.'],
     ]) {
       const c = mk('div', 'su-wcard' + (st.kind === k ? ' on' : ''));
       c.dataset.k = k;
@@ -108,14 +112,27 @@
       cards.append(c);
     }
     b.append(cards);
-    const name = mk('input'); name.type = 'text'; name.placeholder = 'Dein Vorname (für „wartet auf …“)'; name.value = info.name || '';
-    const path = mk('input'); path.type = 'text'; path.placeholder = 'Vollständiger Pfad, z. B. C:\\Users\\…\\Documents\\Mein-Vault';
+    const name = mk('input'); name.type = 'text'; name.placeholder = 'Dein Vorname – so spricht Ordo dich an'; name.value = info.name || '';
+    const path = mk('input'); path.type = 'text'; path.placeholder = 'Ordner – am einfachsten mit „Ordner wählen …“';
     path.value = st.kind === 'neu' ? (info.vault || info.suggestion || '') : (info.vault || '');
-    const f1 = mk('label', null, 'Name'); f1.append(name);
-    const f2 = mk('label', null, /Mac/.test(navigator.platform) ? 'Ordner (Pfad kopieren: im Finder Wahltaste + Rechtsklick → „… als Pfadname kopieren“)' : 'Ordner (Pfad kopieren: im Explorer Rechtsklick → „Als Pfad kopieren“, Anführungszeichen werden entfernt)'); f2.append(path);
+    const f1 = mk('label', null, 'Dein Vorname'); f1.append(name);
+    const f2 = mk('label', null, 'Ordner');
+    const prow = mk('div', 'su-prow');
+    const choose = btn('Ordner wählen …', false, async () => {
+      try {
+        const sel = await invoke('plugin:dialog|open', { options: { directory: true, multiple: false, title: st.kind === 'neu' ? 'Wo soll Ordo deinen Ordner anlegen?' : 'Deinen Notizen-Ordner wählen' } });
+        if (!sel) return;
+        const dir = Array.isArray(sel) ? sel[0] : sel;
+        // Neu anfangen: im gewählten Ordner einen Unterordner „Ordo“ vorschlagen, wenn er nicht leer sein könnte
+        path.value = st.kind === 'neu' && !/Ordo[^\\/]*$/i.test(dir) ? dir.replace(/[\\/]+$/, '') + (dir.includes('/') && !dir.includes('\\') ? '/' : '\\') + 'Ordo' : dir;
+      } catch (e) { msg.textContent = 'Auswahl nicht möglich: ' + e + ' – trag den Pfad bitte selbst ein.'; msg.className = 'err'; }
+    });
+    prow.append(path, choose);
+    f2.append(prow);
+    f2.append(mk('span', 'muted su-phint', st.kind === 'neu' ? 'Ordo legt diesen Ordner neu an. Der Vorschlag passt meistens.' : 'Der Ordner, in dem deine Notizen schon liegen.'));
     const msg = mk('p', 'muted');
     b.append(f1, f2, msg);
-    if (info.vault) b.append(mk('p', 'muted', 'Aktuell verbunden: ' + info.vault));
+    if (info.vault && !info.empty) b.append(mk('p', 'muted', 'Aktuell verbunden: ' + info.vault));
     const r = mk('div', 'row');
     r.append(btn('← Zurück', false, () => go(0)));
     const ok = btn('Ordner verbinden →', true, async () => {
@@ -129,7 +146,7 @@
       } catch (e) { msg.textContent = String(e); msg.className = 'err'; ok.disabled = false; }
     });
     r.append(ok);
-    if (info.vault) r.append(btn('Ordner behalten →', false, () => go(2)));
+    if (info.vault && !info.empty) r.append(btn('Ordner behalten →', false, () => go(2)));
     b.append(r);
     name.focus();
   }
@@ -142,7 +159,7 @@
     b.append(mk('h1', null, 'Mit deiner KI einrichten'));
     b.append(mk('p', null, neu
       ? 'Die KI fragt dich nach deinen Projekten, Bereichen, Todos und Ideen und legt sie in der Vorlage an.'
-      : 'Die KI liest deinen Vault, findet Projekte und Bereiche und schlägt eine Zuordnung vor. Umgesetzt wird erst, was du im Schritt „Prüfen“ abhakst. Vorher legt sie eine Sicherung an.'));
+      : 'Die KI liest deinen Ordner, findet Projekte und Bereiche und schlägt eine Zuordnung vor. Umgesetzt wird erst, was du im Schritt „Prüfen“ abhakst. Vorher legt sie eine Sicherung an.'));
     const tabs = mk('div', 'su-wtabs');
     const box = mk('div', 'su-wbox');
     const show = () => {
@@ -162,7 +179,7 @@
       const d = mk('details'); d.append(mk('summary', 'muted', 'Prompt ansehen'), mk('pre', 'su-wcode', text));
       box.append(d);
       box.append(mk('div', 'su-wlabel', '3 · Mit der KI durchgehen'));
-      box.append(mk('p', 'muted', 'Beantworte ihre Fragen. Wenn sie fertig ist, komm hierher zurück und klick „Prüfen“ – Ordo prüft dann alles.'));
+      box.append(mk('p', 'muted', 'Die KI stellt dir ein paar Fragen (etwa 5–10 Minuten). Wenn sie fertig ist, komm hierher zurück und klick „Prüfen“.'));
     };
     for (const a of AIS) {
       const t = mk('button', null, a.name);
@@ -170,9 +187,24 @@
       t.addEventListener('click', () => { st.ai = a.id; show(); });
       tabs.append(t);
     }
-    b.append(tabs, box);
+    if (neu && window.OrdoKI) {
+      // Loop 3 F4: Einsteiger verbinden die KI mit dem Assistenten; der Prompt-Weg bleibt für Fortgeschrittene
+      b.append(mk('p', 'muted', 'Ordo prüft, was schon installiert ist, und zeigt dir genau einen Schritt nach dem anderen.'));
+      const r0 = mk('div', 'row');
+      r0.append(btn('KI Schritt für Schritt verbinden →', true, () => window.OrdoKI.show({ back: () => window.UBSetup.show(null, 5) })));
+      b.append(r0);
+      const adv = mk('details', 'su-more');
+      adv.append(mk('summary', null, 'Für Fortgeschrittene: Ordner per Prompt von der KI einrichten lassen'), tabs, box);
+      b.append(adv);
+    } else b.append(tabs, box);
     show();
     foot(b, 1, 3, 'Prüfen');
+    const skip = mk('p', 'muted su-skip');
+    const sk = mk('button', 'linkish', 'Ohne KI weiter – das geht auch später');
+    sk.type = 'button';
+    sk.addEventListener('click', () => go(5));
+    skip.append(sk, document.createTextNode(' · Ordo funktioniert auch ohne KI als Übersicht für Projekte, Aufgaben und Ideen.'));
+    b.append(skip);
   }
 
   // 4 · Prüfen
@@ -184,8 +216,9 @@
     let res;
     try { res = await invoke('setup_check'); } catch (e) { b.append(mk('p', 'err', String(e))); foot(b, 2, null); return; }
     for (const c of res.checks) {
-      const li = mk('li', c.ok === true ? 'ok' : c.ok === false ? 'bad' : 'info');
-      li.append(mk('span', 'su-wico', c.ok === true ? '✓' : c.ok === false ? '✗' : '•'), mk('b', null, c.label), mk('span', 'muted', ' ' + c.hint));
+      // Offene Punkte sind kein Fehler: neutral „noch offen“ statt rotem Kreuz (Nutzertest 20.12.)
+      const li = mk('li', c.ok === true ? 'ok' : c.ok === false ? 'open' : 'info');
+      li.append(mk('span', 'su-wico', c.ok === true ? '✓' : c.ok === false ? '○' : '•'), mk('b', null, c.label), mk('span', 'muted', ' ' + (c.ok === false ? 'noch offen – ' : '') + c.hint));
       if (c.label === 'Regel: Arbeit festhalten' && c.ok === false) {
         li.append(btn('Regeln aktualisieren', true, async (e) => {
           e.target.disabled = true;
@@ -251,15 +284,17 @@
     b.append(r);
     const d = mk('details'); d.append(mk('summary', 'muted', 'Prompt ansehen'), mk('pre', 'su-wcode', st.prompts.richtlinien));
     b.append(d);
-    b.append(mk('div', 'su-wlabel', 'Wo du die Richtlinien bei welcher KI einträgst'));
+    b.append(mk('p', 'muted', 'Dieser Schritt ist freiwillig. Du kannst ihn überspringen und später nachholen.'));
+    const more = mk('details', 'su-more');
+    more.append(mk('summary', null, 'Für Fortgeschrittene: Wo du die Richtlinien bei welcher KI einträgst'));
     const t = mk('div', 'su-wwhere');
     for (const [k, where, how] of WHERE) {
       const row = mk('div', 'su-wrow');
       row.append(mk('b', null, k), mk('span', null, where), mk('span', 'muted', how));
       t.append(row);
     }
-    b.append(t);
-    b.append(mk('p', 'muted', 'KIs mit Dateizugriff (Claude Code, Codex, Gemini CLI) lesen die Datei über die Verweiszeile selbst. Chat-KIs im Browser brauchen den Text eingefügt.'));
+    more.append(t, mk('p', 'muted', 'KIs mit Dateizugriff (Claude Code, Codex, Gemini CLI) lesen die Datei über die Verweiszeile selbst. Chat-KIs im Browser brauchen den Text eingefügt.'));
+    b.append(more);
     foot(b, 3, 5);
   }
 
@@ -270,19 +305,19 @@
     b.append(mk('h1', null, 'Fertig eingerichtet'));
     const ul = mk('ul', 'su-wlist');
     for (const t of [
-      'Zentrale (Strg+H): Überblick, nächste Schritte, Jarvis-Befehle.',
-      'Aufträge (Strg+J): Aufgaben an Claude, Codex oder Gemini geben.',
-      'Diese Einrichtung findest du jederzeit unter Design → Vault & Einrichtung.',
+      'Startseite (Strg+H): was jetzt dran ist und wo eine KI auf dich wartet.',
+      'KI (Strg+J): Aufgaben an Claude, Codex oder Gemini geben – wenn du eine KI nutzt.',
+      'Diese Einrichtung findest du jederzeit unter Einstellungen → Ordner & Einrichtung.',
     ]) ul.append(mk('li', null, t));
     b.append(ul);
     b.append(mk('div', 'su-wlabel', 'Ordo wieder entfernen'));
     b.append(mk('p', 'muted', own
-      ? 'Programm deinstallieren, den Ordner „Ordo/“ im Vault löschen und die Verweiszeile in CLAUDE.md / AGENTS.md / GEMINI.md entfernen. Deine eigenen Dateien bleiben unverändert.'
-      : 'Programm deinstallieren genügt. Der Vault ist ein normaler Ordner mit Markdown-Dateien und bleibt vollständig nutzbar.'));
+      ? 'Programm deinstallieren, den Ordner „Ordo/“ in deinem Notizen-Ordner löschen und die Verweiszeile in CLAUDE.md / AGENTS.md / GEMINI.md entfernen. Deine eigenen Dateien bleiben unverändert.'
+      : 'Programm deinstallieren genügt. Dein Ordner bleibt ein normaler Ordner mit Textdateien und ist weiter vollständig nutzbar.'));
     const r = mk('div', 'row');
     r.append(btn('← Zurück', false, () => go(4)));
     if (own) r.append(btn('Anleitung öffnen', false, () => open('Ordo/ENTFERNEN.md')));
-    r.append(btn('Zur Zentrale', true, () => { localStorage.removeItem('ub.setup.step'); window.UBPanels?.home?.(); }));
+    r.append(btn(window.OrdoFirst?.pending() ? 'Erstes Projekt anlegen →' : 'Zur Startseite', true, () => { localStorage.removeItem('ub.setup.step'); if (window.OrdoFirst?.pending()) window.OrdoFirst.show(); else window.UBPanels?.home?.(); }));
     b.append(r);
   }
 

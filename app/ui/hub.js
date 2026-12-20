@@ -13,7 +13,7 @@
   const CAT = {
     Kern: {
       next: { name: 'Nächster Schritt', desc: 'Weiter mit KI / Erledigt', w: 6, h: 5, r: rNext },
-      weg: { name: 'Der Weg', desc: 'Etappen der Roadmap', w: 5, h: 10, r: rWeg },
+      weg: { name: 'Aufgaben', desc: 'Etappen der Roadmap', w: 5, h: 10, r: rWeg },
       stand: { name: 'Stand', desc: 'Wiedereinstieg und aktueller Stand', w: 6, h: 7, r: rStand },
       tasks: { name: 'Aufgaben', desc: 'aus TASKS.md, abhaken', w: 6, h: 8, r: rTasks },
       ki: { name: 'KI-Aufträge', desc: 'offen, läuft, wartet', w: 6, h: 6, r: rKi },
@@ -117,6 +117,7 @@
     if (!host.isConnected) return;
     const keep = S && S.p.name === p.name ? S : null;
     S = { host, p, ctx, items: items || clone(PRESETS.Standard), saved, editing: keep?.editing || false, preview: null, aiOpen: false };
+    if (window.Vista) { window.Vista.project(host, p, ctx, B, PRESETS, fill); return; }
     draw();
   }
 
@@ -435,6 +436,27 @@
     const mine = o.orders.filter((x) => x.text.includes(S.p.name));
     const open = mine.filter((x) => !x.done);
     if (!open.length) b.append(el('p', 'muted', 'Keine offenen KI-Aufträge zu diesem Projekt.'));
+    // Neuer Auftrag direkt hier: landet in AUFTRAEGE.md, gestartet wird erst über „KI-Aufträge“ bzw. den Wächter.
+    const f = el('div', 'kiNew');
+    const sel = el('select');
+    for (const a of ['Claude', 'Codex', 'Gemini']) { const o = el('option', null, a); o.value = a; sel.append(o); }
+    const inp = el('input');
+    inp.type = 'text';
+    inp.placeholder = 'Neuer Auftrag an die KI …';
+    const add = el('button', 'btn small', 'Anlegen');
+    const go = async () => {
+      if (!inp.value.trim()) return inp.focus();
+      add.disabled = true;
+      try {
+        await invoke('add_order', { agent: sel.value, text: S.p.name + ': ' + inp.value.trim(), date: window.UBPanels.api.shortDate() });
+        window.UBPanels.toast('Auftrag an ' + sel.value + ' angelegt');
+        b.replaceChildren(); rKi(b);
+      } catch (e) { add.disabled = false; window.UBPanels.toast(String(e), true); }
+    };
+    add.addEventListener('click', go);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    f.append(sel, inp, add);
+    b.append(f);
     for (const x of open.concat(mine.filter((x) => x.done).slice(0, open.length ? 0 : 3))) {
       const live = o.runs.some((r) => r.status === 'läuft' && r.order === x.raw);
       const d = el('div', 'lrow');
@@ -494,5 +516,5 @@
     b.append(h);
   }
 
-  window.UBHub = { render };
+  window.UBHub = { render, B, PRESETS };
 })();

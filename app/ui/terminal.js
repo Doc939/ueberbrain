@@ -22,7 +22,7 @@
     { name: 'Shell', cmd: 'powershell', color: '#888780' },
   ];
   const CUSTOM_COLORS = ['#7F77DD', '#D4537E', '#BA7517', '#639922'];
-  const LABEL = { aus: 'aus', läuft: 'läuft', beendet: 'beendet', kontingent: 'Kontingent leer' };
+  const LABEL = { aus: 'nicht gestartet', läuft: 'läuft', beendet: 'beendet', kontingent: 'Kontingent leer' };
   let profiles = [], cur = null, dock = null, termsEl = null, sideEl = null, tabsEl = null, cmdsEl = null, formOpen = false, dirs = null;
   const usage = JSON.parse(localStorage.getItem(UKEY) || '{}'); // Name → { lines:[{line,at}], quota:at }
   // Gemini: alte Zeilen aus der /stats-Tabelle verwerfen, nur noch die Kurzzeile aus „Modern“
@@ -81,7 +81,7 @@
     show(p);
   }
   function tabLabel(p) {
-    if (!isModern(p)) return isLong(p) ? 'lang' : LABEL[p.status];
+    if (!isModern(p)) return isLong(p) ? 'lang' : p.status === 'aus' ? 'aus' : LABEL[p.status];
     const c = UBC().load(p);
     if (c.busy) return 'arbeitet …';
     if (p.status === 'kontingent') return LABEL.kontingent;
@@ -107,10 +107,13 @@
     const add = el('button', 'btn small', '+ KI');
     add.title = 'Weitere KI als Reiter hinzufügen (Name + Startbefehl)';
     add.addEventListener('click', () => { formOpen = !formOpen; drawForm(); });
+    const grp = el('button', 'btn small tdgrpbtn', 'Gruppe');
+    grp.title = 'Gruppenchat: mehrere KIs am selben Projekt';
+    grp.addEventListener('click', () => window.UBGroup?.toggle(main));
     const close = el('button', 'btn small tdclose', '×');
     close.title = 'Terminal-Leiste schließen (laufende Terminals laufen weiter)';
     close.addEventListener('click', () => toggle(false));
-    head.append(tabsEl, el('span', 'spacer'), add, close);
+    head.append(tabsEl, el('span', 'spacer'), grp, add, close);
     const form = el('div', 'tdform');
     form.id = 'tdform';
     cmdsEl = el('div', 'tdcmds');
@@ -141,15 +144,61 @@
         const dl = isModern(p) ? UBC().load(p).dirLabel : p.dirLabel;
         if (dl && dl !== 'Workspace') b.append(el('em', null, dl));
         b.append(el('small', null, tabLabel(p)));
-        b.title = `${p.name} · ${isModern(p) ? 'Modern' : 'Klassisch'} · Ordner: ${dl}`;
+        const n = profiles.indexOf(p) + 1;
+        b.title = `${p.name} · ${isModern(p) ? 'Modern' : 'Klassisch'} · Ordner: ${dl}` + (n <= 9 ? ` · Alt+${n}` : '');
         if (isModern(p)) b.classList.add('modern');
         b.addEventListener('click', () => show(p));
+        p.tabEl = b;
         tabsEl.append(b);
       }
     }
     $('termBtn')?.classList.toggle('live', profiles.some((p) => p.status === 'läuft'));
+    paintTabs();
     drawStatus();
   }
+
+  // E3 (20.12.2026): sichtbarer Zustand je KI – arbeitet (pulsiert), bereit, aus – plus Punkt bei neuer Ausgabe
+  function activity(p) {
+    if (isModern(p)) {
+      const c = UBC().load(p);
+      if (c.busy) return 'arbeitet';
+      return c.msgs.length ? 'bereit' : 'aus';
+    }
+    if (!p.term) return 'aus';
+    if (p.status === 'kontingent') return 'kontingent';
+    if (p.done) return 'beendet';
+    return p.lastOut && Date.now() - p.lastOut < 3500 ? 'arbeitet' : 'bereit';
+  }
+  const ACT = { arbeitet: 'arbeitet gerade', bereit: 'bereit – wartet auf dich', aus: 'nicht gestartet', beendet: 'beendet', kontingent: 'Kontingent leer' };
+  let paintQueued = false;
+  function paintTabs() {
+    if (paintQueued) return;
+    paintQueued = true;
+    requestAnimationFrame(() => {
+      paintQueued = false;
+      for (const p of profiles) {
+        const a = activity(p);
+        if (isModern(p)) { const busy = a === 'arbeitet'; if (p.wasBusy && !busy && p !== cur) p.unread = true; p.wasBusy = busy; }
+        if (!p.tabEl) continue;
+        p.tabEl.dataset.act = a;
+        p.tabEl.classList.toggle('unread', !!p.unread && p !== cur);
+        p.tabEl.setAttribute('aria-label', `${p.name}: ${ACT[a]}${p.unread && p !== cur ? ', neue Ausgabe' : ''}`);
+      }
+      const busy = profiles.filter((p) => activity(p) === 'arbeitet').length;
+      const btn = $('termBtn');
+      if (btn) { btn.dataset.busy = busy || ''; btn.classList.toggle('unread', profiles.some((p) => p.unread)); }
+    });
+  }
+  // Schnell wechseln: Alt+1…9, Strg+Tab / Strg+Umschalt+Tab
+  document.addEventListener('keydown', (e) => {
+    if (!dock || dock.hidden || !profiles.length) return;
+    let next = null;
+    if (e.altKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) next = profiles[+e.key - 1];
+    else if (e.ctrlKey && e.key === 'Tab') { const i = profiles.indexOf(cur); next = profiles[(i + (e.shiftKey ? -1 : 1) + profiles.length) % profiles.length]; }
+    if (!next) return;
+    e.preventDefault(); e.stopPropagation();
+    show(next);
+  }, true);
 
   function drawForm() {
     const f = $('tdform');
@@ -202,6 +251,7 @@
   // ---------- Reiter zeigen / starten ----------
   function show(p) {
     cur = p;
+    if (p) p.unread = false;
     localStorage.setItem(LKEY, p.name);
     for (const q of profiles) {
       if (q.el) q.el.hidden = q !== p || isModern(q);
@@ -287,7 +337,7 @@
     try { fit.fit(); } catch (_) {}
     const ch = new Channel();
     ch.onmessage = (ev) => {
-      if (ev.kind === 'data') term.write(ev.data);
+      if (ev.kind === 'data') { term.write(ev.data); p.lastOut = Date.now(); if (p !== cur || !dock || dock.hidden) p.unread = true; paintTabs(); }
       else if (ev.kind === 'usage') noteUsage(p.name, { line: ev.line });
       else if (ev.kind === 'quota') { p.status = 'kontingent'; noteUsage(p.name, { quota: true }); drawTabs(); drawSide(); toast(`${p.name}: Kontingent leer – Übergabe an eine andere KI möglich`, true); }
       else if (ev.kind === 'login') { p.login = ev.hint; drawSide(); toast(ev.hint, true); }
@@ -347,7 +397,7 @@
     if (!p) return;
     if (canModern(p)) {
       const sw = el('div', 'tdmode');
-      for (const [m, label] of [['klassisch', 'Klassisch'], ['modern', 'Modern']]) {
+      for (const [m, label] of [['klassisch', 'Terminal'], ['modern', 'Chat']]) {
         const b = el('button', p.mode === m || (m === 'klassisch' && !isModern(p)) ? 'on' : '', label);
         b.title = m === 'modern' ? 'Chat-Ansicht wie in den Apps (eigener Chat, nicht derselbe wie im Terminal)' : 'Echtes Terminal';
         b.addEventListener('click', () => setMode(p, m));
@@ -440,7 +490,7 @@
       sideEl.append(lg);
     }
     const peek = el('div', 'tdcard');
-    peek.append(el('div', 'rlabel', 'Mitlesen'));
+    peek.append(el('div', 'rlabel', 'Andere Terminals'));
     const others = profiles.filter((p) => p !== cur && (isModern(p) ? UBC().load(p).msgs.length : p.term));
     if (!others.length) peek.append(el('p', 'muted small', 'Keine anderen Terminals offen.'));
     for (const p of others) {
@@ -448,18 +498,20 @@
       const dot = el('i');
       dot.style.background = p.color;
       const line = isModern(p) ? UBC().lastText(p) : lastLine(p.term);
+      r.dataset.act = activity(p);
       r.append(dot, el('b', null, p.name), el('span', null, line.length > 70 ? line.slice(0, 70) + '…' : line || '…'));
       r.title = 'Zu ' + p.name + ' wechseln';
       r.addEventListener('click', () => show(p));
       peek.append(r);
     }
     peek.append(el('p', 'muted small', `KIs können mitlesen: ${window.UBPath?.hub || 'Hub'}/Terminal/<Name>.md`));
+    peek.append(el('p', 'muted small tdkeys', 'Schnell wechseln: Alt+1 … 9 · Strg+Tab'));
     sideEl.append(peek);
 
     const targets = profiles.filter((p) => p !== cur && p.name !== 'Shell');
     if (cur && cur.name !== 'Shell' && targets.length) {
       const h = el('div', 'tdcard' + (cur.status === 'kontingent' ? ' warn' : ''));
-      h.append(el('div', 'rlabel', cur.status === 'kontingent' ? 'Kontingent leer – übergeben' : 'Übergabe'));
+      h.append(el('div', 'rlabel', cur.status === 'kontingent' ? 'Kontingent leer – übergeben' : 'An andere KI übergeben'));
       h.append(el('p', 'muted small', `Letzter Verlauf von ${cur.name} und geänderte Dateien gehen an die nächste KI.`));
       const sel = el('select');
       for (const t of targets) sel.append(el('option', null, t.name));
@@ -495,7 +547,9 @@
   setInterval(() => {
     if (dock && !dock.hidden && !(sideEl?.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) drawSide();
     drawStatus();
+    paintTabs();
   }, 3000);
+  setInterval(paintTabs, 1200);
 
   // ---------- Verbrauchsleiste (immer sichtbar, ein-/ausklappbar) ----------
   function drawStatus() {
@@ -536,7 +590,8 @@
       const h = el('div', 'tshead');
       const dot = el('i');
       dot.style.background = p.color;
-      h.append(dot, el('b', null, p.name), el('span', 'muted small', LABEL[p.status] || 'aus'));
+      if (!p.term || p.done) dot.style.opacity = '.35'; // grauer Punkt = läuft gerade nicht (Nutzertest: grüner Punkt neben „aus“ verwirrte)
+      h.append(dot, el('b', null, p.name), el('span', 'muted small', LABEL[p.status] || 'nicht gestartet'));
       c.append(h);
       if (isModern(p) && p.chat) c.append(el('p', 'small muted', `Modern · 📁 ${p.chat.dirLabel} · Kontext ${Math.round((p.chat.context || 0) / 1000)}k Tokens${UBC().isLong(p) ? ' · lang' : ''}`));
       if (p.term && !p.done) c.append(el('p', 'small muted', `📁 ${p.dirLabel} · seit ${Math.round((Date.now() - p.started) / 60000)} Min · ${p.inputs} Eingaben${isLong(p) ? ' · lang' : ''}`));
@@ -545,7 +600,7 @@
       const lim = limitsOf(u);
       if (BARS.includes(p.name)) {
         // nur Balken + Reset (Claude: aus „Modern“ automatisch bzw. /usage in Klassisch; Codex: aus den Sitzungsdateien)
-        if (!lim.length) c.append(el('p', 'small muted', p.name === 'Claude' ? 'Noch kein Stand. Kommt automatisch mit jeder Antwort in „Modern“, in Klassisch über „Abfragen“ (/usage).' : 'Noch kein Stand. Kommt automatisch nach der ersten Codex-Antwort.'));
+        if (!lim.length) c.append(el('p', 'small muted', p.name === 'Claude' ? 'Noch keine Verbrauchsdaten. Sie erscheinen, sobald Claude hier gearbeitet hat.' : 'Noch keine Verbrauchsdaten. Sie erscheinen nach der ersten Antwort von Codex.'));
         for (const x of lim) c.append(limitBar(x));
         if (lim.length) c.append(el('p', 'small muted', 'Stand ' + ago(u.limits.at)));
       } else if (gem) {
@@ -727,5 +782,29 @@
     limits: (name) => limitsOf(usage[name] || { lines: [] }),
     gemini: () => { const u = usage.Gemini; const t = u?.day?.date === today() ? u.day : null; return t ? (window.UBLang?.lang === 'en' ? `today ${t.n} ${t.n === 1 ? 'request' : 'requests'}` : `heute ${t.n} ${t.n === 1 ? 'Anfrage' : 'Anfragen'}`) : ''; },
   };
-  window.UBTerminal = { drawStatus, usage: usageApi, toggle, openProject, embed, unembed, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
+  // Für den Gruppenchat (group.js): Zustand lesen, Nachricht an eine laufende KI schicken – startet nie selbst
+  const groupApi = {
+    members: () => profiles.filter((p) => p.name !== 'Shell').map((p) => {
+      const modern = isModern(p), c = modern ? UBC().load(p) : null;
+      return { name: p.name, color: p.color, act: activity(p), modern, busy: modern ? c.busy : activity(p) === 'arbeitet',
+        started: modern ? c.msgs.length > 0 || c.busy : !!(p.term && !p.done), where: modern ? c.dirLabel : p.dirLabel };
+    }),
+    last: (name) => { const p = profiles.find((x) => x.name === name); if (!p) return ''; return (isModern(p) ? UBC().lastText(p) : p.term ? lastLine(p.term) : '') || ''; },
+    msgs: (name) => { const p = profiles.find((x) => x.name === name); return p && isModern(p) ? UBC().load(p).msgs : []; },
+    async send(name, text) {
+      const p = profiles.find((x) => x.name === name);
+      if (!p) return 'fehlt';
+      if (isModern(p)) {
+        const c = UBC().load(p);
+        if (c.busy) return 'beschäftigt';
+        if (!c.msgs.length) return 'nicht gestartet';
+        UBC().send(p, text); paintTabs(); return 'ok';
+      }
+      if (!p.term || p.done) return 'nicht gestartet';
+      await send(p, text); return 'ok';
+    },
+    startIn: (project, name) => openProject(project, name),
+    show: (name) => { const p = profiles.find((x) => x.name === name); if (p) { toggle(true); show(p); } },
+  };
+  window.UBTerminal = { group: groupApi, drawStatus, usage: usageApi, toggle, openProject, embed, unembed, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
 })();

@@ -46,7 +46,7 @@
       if (x.used >= 90) fill.className = 'hi'; else if (x.used >= 70) fill.className = 'mid';
       bar.append(fill);
       m.append(dot, el('b', null, name), bar, el('span', null, x.used + ' %'));
-      m.title = `${name} · ${x.label} ${x.used} %`;
+      m.title = `${name}: ${x.used} % deines Abo-Kontingents verbraucht (${x.label}) · Klick: Details`;
       box.append(m);
     }
     const g = T.gemini();
@@ -55,6 +55,7 @@
       const dot = el('i');
       dot.style.background = COL.Gemini;
       m.append(dot, el('b', null, 'Gemini'), el('span', null, g));
+      m.title = 'Gemini: ' + g + ' · Klick: Details';
       box.append(m);
     }
   }
@@ -105,7 +106,35 @@
 (function () {
   const b = document.getElementById('modeBtn');
   if (!b) return;
-  const label = () => { const d = document.documentElement.dataset.mode === 'dunkel'; b.querySelector('span').textContent = d ? 'Hell' : 'Dunkel'; };
+  const label = () => { const d = document.documentElement.dataset.mode === 'dunkel'; b.querySelector('span').textContent = d ? 'Heller Modus' : 'Dunkler Modus'; };
   b.addEventListener('click', () => { window.UBHome?.mode(); label(); });
   setTimeout(label, 300);
+})();
+
+// Vista: Leiste mit Beschriftung (Nutzertest 20.12.: Symbole allein errät kaum jemand). Standard an, einklappbar.
+(function () {
+  if (!document.body.classList.contains('newui')) return;
+  const rail = document.getElementById('rail');
+  if (!rail) return;
+  const KEY = 'ub.rail.labels';
+  const NAMES = { home: 'Start', graphBtn: 'Zusammenhänge', designBtn: 'Aussehen', mobilBtn: 'Handy', orders: 'KI', sideBtn: 'Notizen', termBtn: 'Terminal' };
+  rail.querySelectorAll('.rl').forEach((b) => {
+    const k = b.id || b.dataset.panel;
+    const sp = b.querySelector('span');
+    if (sp && NAMES[k]) sp.textContent = NAMES[k];
+  });
+  const t = document.createElement('button');
+  t.className = 'rl railLbl';
+  t.type = 'button';
+  t.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6l6 6"/></svg><span>Einklappen</span>';
+  rail.append(t);
+  function set(on) {
+    document.body.classList.toggle('railLabels', on);
+    localStorage.setItem(KEY, on ? '1' : '0');
+    t.title = on ? 'Beschriftung ausblenden – nur Symbole' : 'Beschriftung zeigen';
+    t.setAttribute('aria-label', t.title);
+    window.dispatchEvent(new Event('resize'));
+  }
+  set(localStorage.getItem(KEY) !== '0');
+  t.addEventListener('click', () => set(!document.body.classList.contains('railLabels')));
 })();

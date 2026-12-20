@@ -23,11 +23,29 @@
   toastEl.id = 'toast';
   document.body.append(toastEl);
   let toastTimer;
-  function toast(msg, bad = false) {
+  /** Kurzmeldung unten. action = { label, run } zeigt einen Knopf (z. B. Rückgängig) und bleibt länger stehen. */
+  // Rohe Systemfehler in verständliche Sätze übersetzen
+  function friendly(msg) {
+    const m = String(msg);
+    if (/os error (32|33)\b/.test(m)) return 'Die Datei ist gerade in einem anderen Programm geöffnet. Schließ es kurz und versuch es nochmal.';
+    if (/os error 5\b/.test(m)) return 'Keine Berechtigung, diese Datei zu ändern. Prüf, ob sie schreibgeschützt ist.';
+    if (/os error 112\b/.test(m)) return 'Kein Speicherplatz mehr frei. Mach etwas Platz und versuch es nochmal.';
+    if (/os error 2\b|os error 3\b/.test(m) && !/Vault nicht gefunden/.test(m)) return 'Die Datei wurde nicht gefunden. Vielleicht wurde sie verschoben oder umbenannt.';
+    return m.replace(/^Error:\s*/, '');
+  }
+  function toast(msg, bad = false, action = null) {
+    if (bad) msg = friendly(msg);
     toastEl.textContent = msg;
-    toastEl.className = 'show' + (bad ? ' bad' : '');
+    if (action) {
+      const b = document.createElement('button');
+      b.className = 'toastAct';
+      b.textContent = action.label;
+      b.addEventListener('click', () => { toastEl.className = ''; action.run(); });
+      toastEl.append(' ', b);
+    }
+    toastEl.className = 'show' + (bad ? ' bad' : '') + (action ? ' act' : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toastEl.className = ''), bad ? 6000 : 3000);
+    toastTimer = setTimeout(() => (toastEl.className = ''), bad ? 6000 : action ? 7000 : 3000);
   }
 
   function setActive(name) {
@@ -43,7 +61,7 @@
     if (name !== 'orders') window.UBTerminal?.unembed?.();
     noteEl.innerHTML = '';
     $('view').scrollTop = 0;
-    const wrap = el('div', 'panel');
+    const wrap = el('div', 'panel'); wrap.dataset.route = name;
     noteEl.append(wrap);
     return wrap;
   }
@@ -88,7 +106,7 @@
   function taskList(parent, rel, list) {
     let section = null;
     const shown = list.filter((t) => showDone || !t.done);
-    if (!shown.length) parent.append(el('p', 'muted', 'Keine offenen Aufgaben.'));
+    if (!shown.length) parent.append(el('p', 'muted', list.length ? 'Alles erledigt. Neue Aufgaben fügst du oben mit „＋ Todo“ hinzu.' : 'Noch keine Aufgaben. Mit „＋ Todo“ oben rechts legst du die erste an.'));
     for (const t of shown) {
       if (t.section !== section) {
         section = t.section;
@@ -122,7 +140,7 @@
       const open = list.filter((t) => !t.done).length;
       tools.prepend(el('span', null, `${open} offen`));
       taskList(w, UBPath.todo, list);
-      w.append(el('p', 'muted', 'Projektaufgaben stehen unter 📁 Projekte.'));
+      if (window.Vista) window.Vista.taskBrowser(w); else w.append(el('p', 'muted', 'Projektaufgaben stehen unter 📁 Projekte.'));
     } catch (e) {
       w.append(el('p', 'err', 'Fehler: ' + e));
     }
@@ -159,7 +177,7 @@
       bar.append(fill);
       c.append(bar);
     }
-    if (p.next) c.append(el('div', 'next', p.next.replace(/^▶\s*Jetzt:\s*/, '▶ ')));
+    if (p.next) c.append(el('div', 'next', p.next.replace(/^▶\s*Jetzt:\s*/, '▶ ').replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, (m, a, b) => b || a.split('/').pop())));
     c.addEventListener('click', () => showProject(p.name));
     return c;
   }
@@ -170,9 +188,7 @@
     const p = projectCache.find((x) => x.name === name);
     if (!p) return showProjects();
     const w = begin('projects', 'Projekte › ' + p.name);
-    const back = el('a', 'linkish', '← alle Projekte');
-    back.addEventListener('click', showProjects);
-    w.append(back);
+    
     const rm = p.roadmap ? await invoke('roadmap', { rel: p.roadmap }).catch(() => null) : null;
     if (!w.isConnected) return;
 
@@ -186,6 +202,14 @@
       row.append(c);
       if (prio) row.append(el('span', 'pchip muted', 'Wichtigkeit ' + prio));
     }
+    await window.OrdoKinds?.ready;
+    const kind = window.OrdoKinds?.get(p.name);
+    if (window.OrdoKinds) row.append(window.OrdoKinds.chip(p.name, { goal: rm?.goal || p.stage?.goal || '' }));
+    const onKinds = (e) => {
+      if (!w.isConnected || e.detail.name === p.name) document.removeEventListener('ordo-kinds', onKinds);
+      if (w.isConnected && e.detail.name === p.name) showProject(name);
+    };
+    document.addEventListener('ordo-kinds', onKinds);
     row.append(el('span', 'spacer'));
     const mm = el('button', 'btn', 'Mindmap');
     mm.addEventListener('click', async () => {
@@ -196,12 +220,21 @@
     });
     row.append(mm);
     head.append(row);
-    const goal = rm?.goal || p.stage?.goal || '';
+    const goal = (kind?.art === 'ziel' && kind.ziel) || rm?.goal || p.stage?.goal || '';
     if (goal) {
       const g = el('div', 'pgoal');
-      g.append(el('span', 'rlabel', 'Endstand'), el('span', null, goal.replace(/^\((Vorschlag Claude|Endstand noch offen)\)\s*/i, '')));
-      if (rm?.due) g.append(el('span', 'small muted', ' · grob bis ' + rm.due.replace(/^(\d{4})-(\d{2}).*/, '$2/$1')));
+      const gtx = el('span', 'pgoaltx', goal.replace(/^\((Vorschlag Claude|Endstand noch offen)\)\s*/i, '')); gtx.title = gtx.textContent;
+      g.append(el('span', 'rlabel', kind?.art === 'ziel' ? 'Ziel' : 'Endstand'), gtx);
+      const until = kind?.art === 'ziel' && kind.bis ? window.OrdoKinds.untilText(kind.bis) : (rm?.due ? 'grob bis ' + rm.due.replace(/^(\d{4})-(\d{2}).*/, '$2/$1') : '');
+      if (until) g.append(el('span', 'small muted', ' · ' + until));
       head.append(g);
+    }
+    if (kind?.art === 'ziel' && !rm?.phases.length) {
+      // Ziel ohne Roadmap-Etappen: Balken aus den Aufgaben
+      const pct = Math.round(100 * p.done / Math.max(1, p.done + p.open));
+      const bar = el('div', 'kindBar'); const fill = el('i'); fill.style.width = pct + '%'; bar.append(fill);
+      const line = el('div', 'kindProg'); line.append(bar, el('span', 'small muted', pct + ' % auf dem Weg zum Ziel'));
+      head.append(line);
     }
     if (rm?.phases.length) {
       const segs = el('div', 'psegs');
@@ -218,7 +251,7 @@
     w.append(head);
 
     // ---- Projekt-Hub (Phase 15): frei aufgebaute Bausteine je Projekt ----
-    const next = (p.next || rm?.next || '').replace(/^▶\s*(Jetzt:)?\s*/, '').replace(/\*\*/g, '');
+    const next = (p.next || rm?.next || '').replace(/^▶\s*(Jetzt:)?\s*/, '').replace(/\*\*/g, '').replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, (m, a, b) => b || a.split('/').pop());
     const tasksFile = p.tasks || p.path + '/TASKS.md'; // TASKS.md oder Checkboxen in der Hauptnotiz
     let digest = null;
     const hub = el('div', 'hub');
@@ -574,20 +607,19 @@
     const kh = el('div', 'kihead');
     kh.append(el('h1', null, 'KI'));
     w.append(kh);
-    if (window.UBTerminal?.drawStatus) {
-      w.append(el('div', 'kisub', 'Verbrauch'));
-      const st = el('div', 'inpage');
-      st.id = 'tstatus';
-      w.append(st);
-      window.UBTerminal.drawStatus();
-    }
+    // Loop 3 F5: zuerst die Aufträge (das, was man hier tut), Verbrauch weiter unten
+    w.append(el('p', 'kiintro', 'Aufträge sind Aufgaben für deine KI. Sie arbeitet sie im Hintergrund ab, hakt sie ab und schreibt das Ergebnis dazu.'));
     w.append(el('div', 'kisub', 'Aufträge'));
     if (err) { w.append(el('p', 'err', 'Fehler: ' + err)); return; }
 
     const info = el('p', 'muted');
     info.textContent = data.watcher
-      ? 'Auftrags-Wächter läuft: neue Claude-Aufträge erledigt Claude automatisch. Codex und Gemini startest du mit ▶.'
-      : 'Mit ▶ arbeitet die KI den Auftrag im Hintergrund ab, hakt ihn ab und schreibt das Ergebnis dazu.';
+      ? 'Auf diesem Rechner läuft ein Hintergrund-Dienst (Auftrags-Wächter): Neue Claude-Aufträge gibt er automatisch an Claude. Codex und Gemini startest du selbst mit ▶. '
+      : 'Mit ▶ arbeitet die KI den Auftrag im Hintergrund ab, hakt ihn ab und schreibt das Ergebnis dazu. ';
+    const tl = el('button', 'linkish', 'Was darf die KI?');
+    tl.type = 'button';
+    tl.addEventListener('click', () => window.OrdoTrust?.show());
+    info.append(tl);
     w.append(info);
 
     // Neuer Auftrag
@@ -596,7 +628,7 @@
     AGENTS.forEach((a) => { const o = el('option', null, a); o.value = a; sel.append(o); });
     const input = el('input');
     input.type = 'text';
-    input.placeholder = 'Was soll die KI im Vault erledigen?';
+    input.placeholder = 'Was soll die KI erledigen? z. B. „Fasse meine Notizen zu Projekt X zusammen“';
     const add = el('button', 'btn', 'Auftrag anlegen');
     form.append(sel, input, add);
     w.append(form);
@@ -616,7 +648,15 @@
     const open = data.orders.filter((o) => !o.done);
     const running = new Set(data.runs.filter((r) => r.status === 'läuft').map((r) => r.order));
     w.append(el('div', 'sec', `Offen (${open.length})`));
-    if (!open.length) w.append(el('p', 'muted', 'Keine offenen Aufträge.'));
+    if (!open.length) {
+      const e = el('div', 'ordoEmpty');
+      e.append(el('b', null, data.orders.length ? 'Alles erledigt.' : 'Noch kein Auftrag.'),
+        el('span', null, 'Schreib oben, was die KI tun soll, und klick „Auftrag anlegen“. Gestartet wird er erst, wenn du ▶ drückst.'));
+      const ex = el('button', 'btn small', 'Beispiel einsetzen');
+      ex.addEventListener('click', () => { input.value = 'Schlag mir für mein wichtigstes Projekt die nächsten 3 Schritte vor.'; input.focus(); });
+      e.append(ex);
+      w.append(e);
+    }
     for (const o of open) {
       const box = el('div', 'idea');
       const head = el('div');
@@ -671,6 +711,13 @@
         det.append(d);
       }
       w.append(det);
+    }
+    if (window.UBTerminal?.drawStatus) {
+      w.append(el('div', 'kisub', 'Verbrauch deiner Abos'));
+      const st = el('div', 'inpage');
+      st.id = 'tstatus';
+      w.append(st);
+      window.UBTerminal.drawStatus();
     }
     const foot = el('p');
     foot.append(fileLink(UBPath.orders, 'Datei öffnen'));

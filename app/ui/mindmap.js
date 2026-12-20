@@ -540,8 +540,7 @@
     S.last = serialize();
 
     const head = el('div', 'mmhead');
-    const back = el('a', 'linkish', '← ' + (opts.backLabel || 'zurück'));
-    back.addEventListener('click', () => (opts.back || api().showIdeas)());
+    
     S.title = el('h1');
     S.statusEl = el('span', 'mmstat', md ? 'gespeichert' : 'neu');
     const seg = el('div', 'seg');
@@ -560,7 +559,7 @@
     fitB.addEventListener('click', fit);
     const file = el('a', 'linkish', 'Datei');
     file.addEventListener('click', async () => { if (S.timer) await save(); open(rel); });
-    head.append(back, S.title, el('span', 'spacer'), S.statusEl, seg, fitB, file);
+    head.append(S.title, el('span', 'spacer'), S.statusEl, seg, fitB, file);
     if (rel.startsWith(UBPath.mindmaps + '/')) {
       const go = el('button', 'btn primary', '▶ Als Projekt starten');
       go.title = 'Legt ' + UBPath.projects + '/<Name> an: README mit der Gliederung, TASKS.md aus den Aufgaben-Knoten; die Mindmap zieht mit';

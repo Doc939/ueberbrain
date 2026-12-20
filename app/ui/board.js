@@ -65,7 +65,7 @@
     const head = el('div', 'bhead');
     const open = B.projects.reduce((s, p) => s + (info[p.name]?.open || 0), 0);
     const t = el('div', 'btitle');
-    t.append(el('h1', null, 'Projekte'), el('span', 'muted', `${B.projects.length} Projekte · ${open} offene Aufgaben · ${B.ideas.length} Ideen mit Mindmap`));
+    t.append(el('h1', null, 'Projekte'), el('span', 'muted', `${B.projects.length} Projekte · ${open} offene Aufgaben` + (B.ideas.length ? ` · ${B.ideas.length} ausgearbeitete Ideen` : '')));
     const search = el('input', 'bsearch');
     search.type = 'search';
     search.placeholder = 'Projekt suchen …';
@@ -78,6 +78,7 @@
     const seg = el('div', 'seg');
     for (const [v, l] of [['tiles', 'Kacheln'], ['board', 'Board'], ['activity', 'Aktivität'], ['net', 'Netz'], ['cards', 'Karten']]) {
       const b = el('button', v === view ? 'on' : '', l);
+      b.title = { tiles: 'Jedes Projekt als Kachel mit Fortschritt', board: 'Spalten Idee → Aktiv → Pausiert → Fertig zum Ziehen', activity: 'Was sich zuletzt wo getan hat', net: 'Wie die Projekte zusammenhängen', cards: 'Große Karten mit nächstem Schritt' }[v];
       b.addEventListener('click', () => { view = v; localStorage.setItem(VKEY, v); render(); });
       seg.append(b);
     }
@@ -144,7 +145,12 @@
     }
     c.append(top);
     const total = i.open + i.done;
-    if (total) {
+    const k = window.OrdoKinds?.get(name);
+    if (k) top.insertBefore(Object.assign(el('span', 'bkindic', window.OrdoKinds.ICON[k.art]), { title: window.OrdoKinds.LABEL[k.art] }), top.firstChild.nextSibling);
+    if (total && window.OrdoRing) {
+      // E2 „mehr sehen“: Ring statt Balken + Zahlenzeile; Details beim Darüberfahren
+      top.append(window.OrdoRing(Math.round((i.done / total) * 100), { size: 40, title: `${i.done}/${total} erledigt · ${i.open} offen` }));
+    } else if (total) {
       const bar = el('div', 'bbar');
       const f = el('i');
       f.style.width = Math.round((i.done / total) * 100) + '%';
@@ -152,7 +158,8 @@
       c.append(bar, el('div', 'bnum', `${i.done}/${total} erledigt · ${i.open} offen`));
     }
     if (i.stage && window.UBRoadmap) c.append(window.UBRoadmap.stageLine(i.stage));
-    if (i.next) c.append(el('div', 'bnext', i.next.replace(/^▶\s*Jetzt:\s*/, '').replace(/\*\*/g, '')));
+    if (i.next) c.append(Object.assign(el('div', 'bnext', i.next.replace(/^▶\s*Jetzt:\s*/, '').replace(/\*\*/g, '').replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, (m, a, b) => b || a.split('/').pop())), { title: '' }));
+    const nx = c.lastChild; if (nx?.classList.contains('bnext')) nx.title = nx.textContent;
     const foot = el('div', 'bfoot');
     const last = el('span', 'blast ' + fresh(p.last_days), ago(p.last_days));
     foot.append(last, spark(p.activity.slice(0, 14)));
@@ -338,7 +345,14 @@
     grid.style.setProperty('--cc', COLC[tab]);
     if (tab === 'Idee') for (const i of ideasShown()) grid.append(ideaTile(i, grid));
     for (const n of namesIn(tab)) grid.append(tile(n));
-    if (!grid.children.length) grid.append(el('div', 'bempty', q || area ? 'Nichts in dieser Auswahl' : tab === 'Idee' ? 'Noch keine Ideen mit Mindmap. Unter Ideen → 🧭 Mindmap anlegen.' : 'Hier ist gerade kein Projekt.'));
+    if (!grid.children.length) {
+      const e = el('div', 'bempty ordoEmpty');
+      const msg = q || area ? 'Nichts in dieser Auswahl.' : tab === 'Idee' ? 'Noch keine ausgearbeiteten Ideen. Unter „Ideen“ wird aus jeder Idee mit einem Klick eine Mindmap.'
+        : tab === 'Aktiv' ? 'Hier ist noch kein aktives Projekt.' : tab === 'Fertig' ? 'Noch nichts abgeschlossen – das kommt!' : 'Gerade ist nichts pausiert.';
+      e.append(el('span', null, msg));
+      if (!q && !area && tab === 'Aktiv' && window.OrdoFirst) { const b = el('button', 'btn primary small', 'Projekt anlegen'); b.addEventListener('click', () => window.OrdoFirst.show()); e.append(b); }
+      grid.append(e);
+    }
     body.append(grid);
   }
   function tile(name) {

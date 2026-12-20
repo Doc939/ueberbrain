@@ -456,9 +456,9 @@
     o.append(seg('Abstand', [['luftig', 'Luftig'], ['kompakt', 'Kompakt']], design.density, (v) => (design.density = v)));
     o.append(seg('Sprache', [['de', 'Deutsch'], ['en', 'English']], window.UBLang?.lang || 'de', (v) => { if (v !== window.UBLang?.lang) window.UBLang?.set(v); }));
     const vb = el('div', 'opt');
-    const go = el('button', 'btn', 'Vault & Einrichtung …');
+    const go = el('button', 'btn', 'Ordner & Einrichtung …');
     go.addEventListener('click', async () => { editing = false; drawer = null; window.UBSetup?.show(await invoke('setup_info')); });
-    vb.append(el('span', null, 'Vault'), go);
+    vb.append(el('span', null, 'Ordner'), go);
     o.append(vb);
     d.append(o);
     return d;
@@ -595,16 +595,19 @@
     const list = firstThings();
     count.textContent = list.length || '';
     if (!list.length) left.append(el('p', 'muted', 'Nichts Dringendes. Gut gemacht.'));
-    for (const t of list.slice(0, 7)) {
+    for (const t of list.slice(0, 4)) {
       const r = el('label', 'trow');
       const cb = el('input');
       cb.type = 'checkbox';
       cb.addEventListener('change', async () => {
         cb.disabled = true;
         try {
-          await invoke('toggle_task', { rel: t.rel, line: t.line, raw: t.raw, done: true, date: api().today() });
+          const [nt] = await invoke('toggle_task', { rel: t.rel, line: t.line, raw: t.raw, done: true, date: api().today() });
           r.classList.add('done');
-          api().toast('Erledigt');
+          api().toast('Erledigt', false, { label: 'Rückgängig', run: async () => {
+            try { await invoke('toggle_task', { rel: t.rel, line: t.line, raw: nt.raw, done: false, date: api().today() }); api().toast('Wieder offen'); show(true); }
+            catch (e) { api().toast(String(e), true); }
+          } });
           setTimeout(() => show(true), 600);
         } catch (e) { cb.checked = false; cb.disabled = false; api().toast(String(e), true); }
       });
@@ -616,7 +619,7 @@
       left.append(r);
     }
     const stale = (D.c.staleDates || []).length;
-    const more = list.length > 7 ? `+ ${list.length - 7} weitere · ` : '';
+    const more = list.length > 4 ? `+ ${list.length - 4} weitere · ` : '';
     if (stale || more) {
       const a = el('a', 'linkish small', `${more}${stale ? stale + ' alte Plan-Daten neu datieren' : ''}`);
       a.title = 'Roadmap-Schritte mit vergangenem Plan-Datum (keine festen Fristen)';
@@ -978,7 +981,7 @@
     b.append(s);
   }
 
-  window.UBHome = { show: () => show(false), stop: () => clearTimeout(timer),
+  window.UBHome = { types: T, show: () => show(false), stop: () => clearTimeout(timer),
     setMode: (v) => { if (!MODED(design.theme)) design.theme = 'ueber'; design.mode = v; applyDesign(); },
     getMode: () => design.mode,
     refresh: () => { sig = ''; if (api().isActive('home')) show(false); },

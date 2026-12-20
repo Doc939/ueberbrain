@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Hauptfenster",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-request-user-attention"]
+  "permissions": ["core:default", "core:window:allow-request-user-attention", "dialog:allow-open"]
 }

@@ -1,0 +1,855 @@
+/* Ordo Vista – Design (aus der Webvorschau übernommen, 17.12.2026) */
+html:root {
+ --vista-ink:#172325;--vista-sub:#667270;--vista-glass:rgba(251,252,249,.93);--vista-edge:rgba(255,255,255,.62);
+ --vista-hair:rgba(16,44,41,.085);--vista-hover:rgba(20,66,59,.062);--vista-tint:#10644f;
+ --vista-free:#b9f4d0;--vista-light:#fdfef9;--vista-gutter:clamp(24px,6.1vw,132px);
+ --vista-spring:cubic-bezier(.22,1,.36,1);--vista-radius:29px;--vista-lens:blur(24px) saturate(155%);
+ --vista-face:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",Arial,sans-serif;
+ --vista-mono:"SF Mono",Consolas,monospace;
+}
+html:root[data-mode=dunkel]{
+ --vista-ink:#f7faf6;--vista-sub:#b5c3c4;--vista-glass:rgba(19,31,37,.9);--vista-edge:rgba(255,255,255,.15);
+ --vista-hair:#ffffff18;--vista-hover:#ffffff10;--vista-tint:#a0e3c9
+}
+html:root[data-theme=ueber]{--accent:var(--vista-tint)!important;--text:var(--vista-ink);--muted:var(--vista-sub);--line:var(--vista-hair);--display:var(--vista-face)}
+html body.newui{background:#10292d;isolation:isolate;padding:0!important;font-family:var(--vista-face)}
+.mountains{position:fixed;inset:0;width:100%;height:100%;object-fit:fill;z-index:-3;pointer-events:none}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#0b223938 0%,transparent 23%,transparent 65%,#081d2250);z-index:-2}
+body:has(.mountains):not(.vistaHome):before{background:linear-gradient(#0b203843,transparent 28%,#0a1e2380)}
+html body.newui>main{background:none;position:relative;margin-left:88px;overflow:hidden}
+html body.newui #view{background:none;scrollbar-color:#ffffff52 transparent;scrollbar-width:thin}
+html body.newui #rail,html body.newui.railmini #rail:hover{
+ position:fixed;z-index:60;top:50%;bottom:auto;left:20px;transform:translateY(-50%);
+ width:64px;max-height:calc(100dvh - 36px);padding:10px 8px;display:flex;align-items:center;
+ gap:4px;background:linear-gradient(135deg,#fff1,transparent 45%),rgba(21,38,44,.53);
+ backdrop-filter:var(--vista-lens);border:1px solid #ffffff3b;border-radius:26px;
+ box-shadow:inset 0 1px #ffffff20,0 12px 40px #0e22321c;scrollbar-width:none;
+}
+html body.newui #rail :is(.rhead,.rl span,.cnt,.rl.on:before){display:none!important}
+html body.newui #rail .rl{flex:none;padding:0;justify-content:center;align-items:center;border-radius:15px;width:44px;height:44px;color:#ffffffde;background:none;box-shadow:none}
+html body.newui #rail .rl svg{color:inherit;width:21px;height:21px;stroke-width:1.55}
+html body.newui #rail .rl:hover{background:#ffffff24;transform:scale(1.06)}
+html body.newui #rail .rl.on{color:#15282e;background:var(--vista-light);box-shadow:0 2px 6px #0001}
+html body.newui #rail :is(.spacer,.rsep){width:23px;margin:6px 0;min-height:1px;flex:none;height:1px;background:#ffffff42}
+html body.newui #bar{padding:0 var(--vista-gutter);margin:0 auto;width:100%;max-width:1700px;display:flex;align-items:center;height:88px;flex-shrink:0;border:0;background:none;backdrop-filter:none;gap:12px;box-sizing:border-box;z-index:12}
+html body.newui #bar .cmd{position:relative;width:clamp(220px,24vw,365px);transform:none;left:auto;min-width:0;flex:none}
+html body.newui #bar #q{border-radius:24px;color:#19272b;background-color:#ffffffde;backdrop-filter:var(--vista-lens);border:1px solid #fffa;height:41px;font:14px var(--vista-face);padding-right:60px;background-position:15px center;padding-left:40px}
+html body.newui #bar #q::placeholder{color:#3a484c}
+html body.newui #bar #q:focus{background-color:#fff;box-shadow:0 0 0 3px #ffffff4d}
+html body.newui #bar .kbd{color:#1a3039}
+html body.newui #bar :is(.vistaBrand,.vistaProfile,#inboxBtn,#back){cursor:pointer;display:flex;align-items:center;justify-content:center}
+html body.newui #bar .vistaBrand{order:-2;background:none;color:white;letter-spacing:-.05em;font:650 24px/1 var(--vista-face);padding:0;gap:7px;border:0}
+.vistaBrand .ordomark{background:transparent;box-shadow:none;border:0;width:35px;height:35px;padding:0;transform:scale(1.16)}
+.vistaBrand .ordomark .p,.crest .ordomark .p,#splash .sp{fill:#ffb887}
+.vistaBrand .ordomark ellipse{stroke-opacity:.94}
+html body.newui #bar :is(.vistaProfile,#inboxBtn,#back){background:#ffffff85;border:1px solid #fffa;backdrop-filter:blur(20px);color:#152930;padding:0;min-width:41px;height:41px;border-radius:50%;font:600 13px var(--vista-face)}
+html body.newui #bar .vistaProfile{background:#162e32;color:#fff;border:2px solid #fff9}
+html body.newui #bar #back,html body.newui #note button.vnav{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;
+  width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;
+  color:white;background:linear-gradient(145deg,#ffffff32,#ffffff07),#102b334d;
+  border:1px solid #ffffff50;backdrop-filter:var(--vista-lens);
+  box-shadow:inset 0 1px 0 #ffffff35,0 3px 14px #06192112;
+  transition:transform .28s var(--vista-spring),background-color .2s;
+}
+html body.newui #bar #back{order:-3}
+html body.newui #bar:has(#back:not([hidden])) .vistaBrand{display:none}
+html body.newui #note button.vnav{background:var(--vista-glass);color:var(--vista-ink)}
+html body.newui #bar #back:hover{background-color:#0a252b91}
+html body.newui #bar #back svg{transform:translateX(-1px)}
+html body.newui #bar #back:active{transform:scale(.94)}
+html body.newui #bar #back:focus-visible{outline:2px solid white;outline-offset:3px}
+html body.newui #rail :is(.rsep,.spacer){background:transparent}
+html body.newui #side #sideClose{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;padding:0}
+html body.newui #side #sideClose svg{width:16px;height:16px}
+#bar #back[hidden]{display:none!important}
+html body.newui #bar #crumb{display:none!important}
+html body.newui #note:has(.panel),html body.newui #note:has(.dashwrap){
+ width:100%;max-width:1700px;padding:0 var(--vista-gutter) 50px;margin:0 auto;box-sizing:border-box}
+html body.newui #note>.panel:not(:has(.dashwrap:not(.editing))),html body.newui #note:not(:has(.panel,.dashwrap)){
+ background:var(--vista-glass);border-radius:var(--vista-radius);padding:clamp(18px,2.4vw,48px);border:1px solid var(--vista-edge);backdrop-filter:var(--vista-lens);color:var(--vista-ink);min-height:68vh}
+html body.newui #note>.panel:has(.phead){background:none;border:0;backdrop-filter:none;padding:0}
+html body.newui #note .phead{display:block;color:white;padding:28px 0 16px;background:none;border:0;box-shadow:none}
+html body.newui #note .phrow h1{font:600 clamp(38px,4.7vw,72px)/1.1 var(--vista-face);display:flex;align-items:center;gap:16px;letter-spacing:-.05em;color:white;margin:0}
+html body.newui #note .phrow .crest{transform:scale(1.2)}
+html body.newui #note .hubtool{background:transparent;border:0;padding:12px 0;margin-bottom:12px}
+html body.newui #note :is(.hubtool,.phead) :is(.btn,select){background:var(--vista-glass);border:1px solid var(--vista-edge);color:var(--vista-ink);border-radius:14px;font-weight:550;padding:9px 14px}
+html body.newui #note .hubtool :is(.ttl,.muted){color:white}
+html body.newui #note .hubhint{color:white;opacity:.94}
+html body.newui #note :is(.hb,.hubpal,.bcard){background:var(--vista-glass);backdrop-filter:var(--vista-lens);border-radius:22px;border:1px solid var(--vista-edge);box-shadow:none;color:var(--vista-ink)}
+html body.newui #note .hb .hbh{padding:19px 20px 10px}
+html body.newui #note .hb .wt{font:600 19px/1.2 var(--vista-face);letter-spacing:-.04em}
+html body.newui #note .hb .hbb{padding-inline:20px}
+html body.newui #note .bcard h4{display:flex;align-items:center;gap:8px;letter-spacing:-.025em}
+html body.newui #note .bcard{background:color-mix(in srgb,var(--vista-glass),var(--raise) 72%);border-color:var(--vista-hair)}
+html body.newui #note .bcard:hover{transform:translateY(-3px)}
+html body.newui #note .bcard .crest{flex-shrink:0}
+html body.newui #note .dashwrap:not(.editing)>.dash:has(.today){display:flex;flex-direction:column;gap:0}
+html body.newui #note .dashwrap:not(.editing)>.dash>.w:is(:has(.today),:has(.jv)){width:100%;min-width:0;height:auto}
+html body.newui #note .dashwrap:not(.editing)>.dash>.w:is(:has(.today),:has(.jv))>.wi{position:relative;inset:auto;overflow:visible;padding:0;background:none;box-shadow:none}
+html body.newui #note .dashwrap:not(.editing) .jvtop{display:flex;flex-flow:column;align-items:flex-start;justify-content:center;position:relative;min-height:clamp(164px,24vh,360px);gap:10px;padding:0 0 1.8vh}
+html body.newui #note .dashwrap:not(.editing) .jvdate{order:-1;flex:0 0 auto;letter-spacing:.145em;font:550 12px/1.5 var(--vista-face);color:#fff;text-shadow:0 1px 5px #0002;text-transform:uppercase}
+html body.newui #note .dashwrap:not(.editing) .jvgreet{font:550 clamp(3rem,5.75vw,7.5rem)/1.07 var(--vista-face);letter-spacing:-.047em;color:#fff;text-shadow:0 2px 25px #08161a25;margin:0;white-space:normal;overflow:visible}
+html body.newui #note .jvgreet em{font:italic 400 1.07em/1 Georgia,serif;letter-spacing:-.065em;color:#fff}
+html body.newui #note .jvtop .spacer{display:none}
+html body.newui #note .jvtop .jvsync{position:absolute;right:0;bottom:30px;color:white}
+html body.newui #note .jvgreet button{vertical-align:middle;font-size:13px;color:white;background:#ffffff25;opacity:0}
+html body.newui #note .jvgreet:is(:hover,:focus-within) button{opacity:1}
+html body.newui #note .dashwrap:not(.editing) .today{display:grid;grid-template-columns:1.65fr 1fr;gap:clamp(16px,1.6vw,32px);align-items:stretch}
+html body.newui #note .today [hidden]{display:none!important}
+.today .tleft:not([hidden]){grid-column:1/-1}
+.deskList,.focusPane{position:relative;isolation:isolate;border-radius:var(--vista-radius);background:var(--vista-glass);border:1px solid var(--vista-edge);backdrop-filter:var(--vista-lens);min-width:0;box-shadow:inset 0 1px 0 #ffffff28,0 15px 70px #02131918}
+.deskList{padding:clamp(15px,1.5vw,28px);display:flex;flex-direction:column;color:var(--vista-ink)}
+.listHead,.focusHead,.lineOpen,.projectLine,.fStats,.goProject,.crest,.allLink{display:flex;align-items:center}
+.listHead{justify-content:space-between;margin:3px 11px 15px}
+.listTitle{font:620 clamp(20px,1.67vw,29px)/1.4 var(--vista-face);letter-spacing:-.04em}
+html body.newui #note .allLink{gap:4px;color:var(--vista-sub);border:0;background:none;font:500 14px var(--vista-face);padding:6px 0 6px 10px}
+html body.newui #note .projectLine{
+ flex:1;width:100%;display:grid;grid-template-columns:38px minmax(0,1fr) 21% 74px 21px;gap:13px;min-height:clamp(52px,6.85vh,82px);padding:8px 13px;border:0;border-radius:0;background:none;color:inherit;text-align:left;cursor:pointer;box-shadow:0 -1px var(--vista-hair);font:500 15px var(--vista-face)}
+html body.newui #note .projectLine[aria-pressed=true],html body.newui #note .projectLine:hover{background:var(--vista-hover);border-radius:14px;box-shadow:none}
+html body.newui #note .projectLine:is([aria-pressed=true],:hover)+.projectLine{box-shadow:none}
+.crest{width:36px;height:36px;justify-content:center;box-shadow:inset 0 1px 2px #ffffff50,inset 0 -1px 2px #10141712,0 2px 3px #01081710;border-radius:10px;color:white}
+.crest .ordomark{width:30px;height:30px;box-shadow:none;background:none;padding:0}
+.lineName{letter-spacing:-.018em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.lineTrack{height:5px;border-radius:4px;background:var(--vista-hair)}
+.lineTrack i{height:100%;display:block;border-radius:inherit;background:var(--vista-sub)}
+[aria-pressed=true] .lineTrack i{background:var(--vista-tint)}
+.score{font:13px var(--vista-mono);color:var(--vista-sub);text-align:right}
+.lineOpen{justify-content:center;color:var(--vista-sub);width:27px;height:27px;border-radius:9px}
+.lineOpen:hover{color:var(--vista-tint);background:var(--vista-glass)}
+.focusPane{background:linear-gradient(145deg,#24433fa3,#061e22db);border-color:#ffffff40;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;padding:clamp(22px,2vw,35px)}
+.focusHead{align-self:flex-start;gap:9px;font:500 14px var(--vista-face);color:#f3fff9de}
+.dial{position:relative;width:min(78%,clamp(150px,22vh,258px));aspect-ratio:1;display:grid;align-content:center;justify-items:center;gap:3px}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dial strong{font:540 clamp(33px,3.2vw,58px)/1 var(--vista-face);letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.dial small{font-size:.51em;letter-spacing:-.02em}
+.dial span,.fStats{color:#e4f2eece;font-size:13px}
+.fName{font:600 clamp(22px,1.95vw,36px)/1.2 var(--vista-face);letter-spacing:-.036em;text-align:center;overflow-wrap:anywhere;max-width:100%}
+.fStats{gap:12px;margin:0 0 9px}.fStats i{width:3px;height:3px;border-radius:50%;background:#fffa}
+html body.newui #note .goProject{width:100%;justify-content:space-between;border-radius:15px;background:#f6faf7;color:#102220;font:600 14px var(--vista-face);padding:14px 19px;border:1px solid #ffffffab}
+html body.newui #note .goProject:hover{background:var(--vista-free)}
+html body.newui #note .more>summary{color:white;background:#1530357a;border:1px solid #ffffff35;backdrop-filter:var(--vista-lens);padding:9px 16px}
+html body.newui #note .more{margin-top:20px}
+html body.newui :is(button,.bcard,.rl){transition:transform .35s var(--vista-spring),background-color .25s,color .25s}
+html body.newui :is(button,.rl,.bcard):active{transform:scale(.97)}
+html body.newui :focus-visible{outline:2px solid #55bd99;outline-offset:3px}
+[data-lit]{isolation:isolate;position:relative}
+[data-lit]:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;background:radial-gradient(260px circle at var(--beam-x) var(--beam-y),#ffffff16,transparent);transition:opacity .4s}
+[data-lit]:hover:after{opacity:1}
+@keyframes riseVista{from{transform:translateY(12px);opacity:.78}to{transform:none;opacity:1}}
+@keyframes dialMove{from{stroke-dasharray:0 100}}
+.deskList,.focusPane,.jvgreet{animation:riseVista .7s var(--vista-spring) both}
+.dial circle:nth-of-type(2){animation:dialMove .8s var(--vista-spring)}
+@supports(animation-timeline:view()){.hb{animation:riseVista linear both;animation-timeline:view();animation-range:entry 0% entry 18%}}
+html body.newui #note>.panel:has(.phead){background:transparent!important;backdrop-filter:none!important;border:none!important;padding:0!important}
+html body.newui #note .phead .phrow h1{font:600 clamp(38px,4.7vw,72px)/1.1 var(--vista-face);color:white;letter-spacing:-.05em}
+html body.newui #note .jvtop .jvsyncw{position:absolute;right:0;bottom:26px}
+html body.newui #note .jvtop .jvsyncw button{color:white;background:#12242360;backdrop-filter:blur(16px);border:1px solid #ffffff4d;font-size:17px}
+html body.newui #note .jvgreet em{margin-left:.055em}
+html body.newui #rail .rl svg{color:#faffff!important;stroke:#faffff!important}
+html body.newui #rail .rl.on svg{color:#172d32!important;stroke:#172d32!important}
+html body.newui #bar .vistaProfile{background:#1b3337!important;color:white!important}
+html body.newui #note .hubhint{color:white;display:inline-block;background:rgba(13,36,39,.63);padding:7px 12px;border-radius:12px;margin:0 0 16px}
+html body.newui #note .hubtool .ttl{padding:5px 9px;border-radius:9px;background:#10292dcc}
+html body.newui #note .hubtool{flex-wrap:wrap}
+html body.newui #note .hb{overflow:hidden}
+html body.newui #note .hbb{overflow:auto}
+html body.newui #note .phead .phrow{gap:14px}
+html body.newui #note .phead .phrow .spacer{flex:1}
+html body.newui #note .hb .hbh{cursor:default}
+html body.newui #note .editing .hb .hbh{cursor:grab}
+html body.newui #note .hub .btn.primary{background:#1d443e;color:white}
+html body.newui #note .dial circle:nth-of-type(2){animation:none}
+html body.newui #note .focusPane.changing .dial circle:nth-of-type(2){animation:dialMove .82s var(--vista-spring)}
+html body.newui #note .jvgreet{animation:none}
+html body.newui #note .dashwrap:not(.editing) .jvtop{min-height:clamp(150px,23vh,320px)}
+html body.newui #note .deskList .projectLine{cursor:pointer}
+html body.newui #note .deskList .lineName{font-size:clamp(14px,1.08vw,19px)}
+html body.newui #note .focusPane{background:linear-gradient(155deg,#264643c7,#041c20d9)}
+html body.newui #note .dial{min-width:145px}
+html body.newui #note .dial svg{filter:drop-shadow(0 0 12px #4cc68d1a)}
+@media(max-height:760px){
+html body.newui #bar{height:65px}
+html body.newui #note .dashwrap:not(.editing) .jvtop{min-height:132px}
+html body.newui #rail .rl{height:38px;width:40px}
+html body.newui #note .projectLine{min-height:45px;padding-block:6px}
+html body.newui #note .crest{width:32px;height:32px}
+html body.newui #note .deskList .listHead{margin-bottom:10px}
+}
+@media(max-width:1160px){
+html:root{--vista-gutter:3.4vw}
+html body.newui #note .projectLine{grid-template-columns:37px minmax(0,1fr) 17% 63px 22px;gap:8px;padding-inline:9px}
+html body.newui #note .dashwrap:not(.editing) .jvgreet{font-size:5.7vw}
+html body.newui #note .deskList{padding:16px}
+html body.newui #note .listHead{margin-inline:8px}
+html body.newui #note .focusPane{padding:22px}
+}
+@media(max-width:960px){
+html body.newui #note .projectLine{grid-template-columns:37px minmax(0,1fr) 62px 20px}
+html body.newui #note .lineTrack{display:none}
+html body.newui #note .dashwrap:not(.editing) .today{grid-template-columns:1.55fr 1fr}
+html body.newui #bar #crumb{display:none}
+html body.newui #rail{left:10px}
+html body.newui>main{margin-left:72px}
+html body.newui #note .focusPane{padding:18px}
+html body.newui #note .focusHead{font-size:13px}
+}
+@media(max-width:780px){
+html:root{--vista-gutter:18px;--vista-radius:22px}
+html body.newui>main{margin:0}
+html body.newui #rail,html body.newui.railmini #rail:hover{flex-direction:row;position:fixed;inset:auto auto max(10px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);height:62px;width:max-content;max-width:calc(100vw - 20px);overflow:auto;padding:7px;border-radius:22px;flex-wrap:nowrap;background:#10262ae3}
+html body.newui #rail .rl{height:43px;width:43px}
+html body.newui #rail :is(.rsep,.spacer){width:1px;height:21px;margin:0 3px}
+html body.newui #bar{height:68px;gap:7px}
+html body.newui #bar .cmd{flex:1;max-width:280px;width:auto}
+html body.newui #bar .cmd kbd,html body.newui #bar .cmd:after,html body.newui #bar .cmd .qkey{display:none!important}
+html body.newui #bar .cmd #q{padding-right:7px;font-size:13px}
+html body.newui #bar .vistaBrand{font-size:19px;gap:3px}
+html body.newui #bar .vistaBrand svg{width:30px}
+html body.newui #note:has(.panel),html body.newui #note:has(.dashwrap){padding-bottom:105px}
+html body.newui #note .dashwrap:not(.editing) .today{grid-template-columns:1fr}
+html body.newui #note .dashwrap:not(.editing) .jvgreet{font-size:clamp(34px,7.8vw,54px);max-width:100%}
+html body.newui #note .jvtop .jvsyncw{bottom:4px}
+html body.newui #note .dashwrap:not(.editing) .jvdate{font-size:10px;letter-spacing:.1em}
+html body.newui #note .dashwrap:not(.editing) .jvtop{min-height:166px}
+html body.newui #note .projectLine{min-height:52px;grid-template-columns:34px minmax(0,1fr) 15% 50px 18px;font-size:13px;gap:7px}
+html body.newui #note .lineTrack{display:block}
+html body.newui #note .score{font-size:11px}
+html body.newui #note .crest{width:32px;height:32px}
+html body.newui #note .listHead{margin:3px 4px 11px}
+html body.newui #note .focusPane{display:grid;grid-template-columns:1fr 132px;gap:10px;padding:20px}
+html body.newui #note .focusPane .dial{grid-area:1/2/4/3;width:130px;min-width:0}
+html body.newui #note .fName{text-align:left}
+html body.newui #note .fStats{gap:6px;font-size:12px}
+html body.newui #note .goProject{grid-column:span 2}
+html body.newui #note .hub:not(.editing) .hubgrid{display:flex;flex-direction:column}
+html body.newui #note .hub:not(.editing) .hb{min-height:150px;max-height:420px}
+html body.newui #note .hub.editing .hubbody{overflow:auto}
+html body.newui #note .hub.editing .hubgrid{min-width:520px}
+html body.newui #note .more>summary{white-space:normal}
+.mountains{width:175%;left:-47%;height:100%}
+html body.newui #bar .vistaProfile{display:none}
+}
+@media(max-width:460px){
+html body.newui #note .projectLine{grid-template-columns:33px minmax(0,1fr) 54px 20px}
+html body.newui #note .lineTrack{display:none}
+html body.newui #note .focusPane{grid-template-columns:1fr 110px}
+html body.newui #note .focusPane .dial{width:110px}
+html body.newui #note .dial strong{font-size:26px}
+html body.newui #note .dial span{font-size:11px}
+html body.newui #note .deskList{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media(max-width:780px){
+html body.newui #note .jvtop .jvsyncw{bottom:-10px}
+html body.newui #bar .cmd{min-width:0}
+html body.newui #bar #q{min-width:0}
+html body.newui #bar .vistaProfile{display:none!important}
+html body.newui #note .dashwrap:not(.editing) .jvgreet{font-size:clamp(28px,8.2vw,52px)}
+html body.newui #note .jvgreet button:not(:focus){position:absolute}
+html body.newui #note .dashwrap:not(.editing) .jvtop{min-height:160px}
+}
+@media(max-width:780px){
+html body.newui #note .focusPane{scroll-margin-bottom:90px}
+html body.newui #rail{scroll-snap-type:x proximity;scroll-padding-inline:8px;mask-image:linear-gradient(to right,#000 calc(100% - 19px),#0006)}
+html body.newui #rail .rl{scroll-snap-align:start}
+html body.newui #rail:after{content:"";flex:0 0 13px}
+}
+
+/* Vista · shared controls, sheets and content */
+html:root{--vs-deep:#173e38;--vs-mint:#bbf6d4;--vs-gap:clamp(14px,1.55vw,28px);--vs-soft:color-mix(in srgb,var(--vista-glass),transparent 14%)}
+body.newui :is(.vgrid,.vtools,.vshelf,.vd,.vpage,.vshortcuts,.vghost){font:15px/1.42 var(--vista-face);color:var(--vista-ink);text-align:left;letter-spacing:-.012em}
+body.newui :is(.vgrid,.vtools,.vshelf,.vd,.vpage,.vshortcuts) *{box-sizing:border-box}
+html body.newui :is(#note,#bar,.vd,.osheet) :is(.vb,.vi,.vhandle,.vasset,.vf){
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ border:1px solid var(--vista-hair);background:var(--vista-hover);color:var(--vista-ink);border-radius:13px;
+ padding:9px 14px;cursor:pointer;font:550 14px/1.35 var(--vista-face);letter-spacing:-.015em;min-width:0;max-width:100%;
+ transition:background .22s,transform .28s var(--vista-spring);text-decoration:none
+}
+html body.newui :is(#note,#bar,.vd) :is(.vb,.vi,.vasset,.vhandle):hover{background:color-mix(in srgb,var(--vista-tint) 14%,var(--vista-glass))}
+html body.newui :is(#note,#bar,.vd) :is(.vb,.vi,.vasset):active{transform:scale(.97)}
+html body.newui :is(#note,#bar,.vd) .vi{padding:0;width:32px;height:32px;flex-shrink:0;border:none;font-size:19px;border-radius:10px}
+html body.newui :is(#note,#bar,.vd) .vb.solid{background:var(--vs-deep);color:#fff;border-color:#ffffff21}
+html body.newui :is(#note,.vd) .vb.solid:hover{background:#216456}
+html body.newui :is(#note,.vd) .vf{background:var(--vista-hover);cursor:text;font-weight:450;font-size:15px;width:100%;padding:11px 14px}
+html body.newui :is(#note,.vd) select.vf{cursor:pointer;width:auto}
+html body.newui :is(#note,.vd) textarea.vf{resize:vertical;min-height:130px;line-height:1.55}
+html body.newui :is(#note,.vd) input.vf:is([type=checkbox],[type=range],[type=color]){cursor:pointer;accent-color:var(--vista-tint);width:auto;padding:0}
+html body.newui :is(#note,.vd) input.vf[type=color]{height:38px;width:48px}
+html body.newui :is(#note,.vd) input.vf[type=range]{flex:1}
+.vsub{font:450 13px/1.5 var(--vista-face);color:var(--vista-sub);overflow-wrap:anywhere;letter-spacing:0}
+.vrow,.vpage,.vtools,.vshortcuts{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.vrow>.vf:not(select):not([type=checkbox]):not([type=color]){flex:1}
+html body.newui #bar .vshortcuts button{background:#ffffff33;border-color:#ffffff52;color:#10292d;backdrop-filter:var(--vista-lens);border-radius:40px;height:40px}
+html:root[data-mode=dunkel] body.newui #bar .vshortcuts button{background:#0b1c29aa;color:white}
+html body.newui #note .dashwrap:not(.editing) .today{display:block}
+.vgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--vs-gap);align-items:stretch}
+.vslot{min-width:0;grid-column:span var(--span);display:flex;flex-direction:column;position:relative;gap:7px;container-type:inline-size}
+.vpanel{flex:1;min-width:0;min-height:0}
+.vslot[style*="--size"]>.vpanel{flex:none;height:var(--size);overflow:auto}
+.vpanel.tinted{background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 24%,var(--vista-glass)),var(--vista-glass))!important;border:2px solid var(--tint)!important}
+.focusPane.tinted{background:linear-gradient(145deg,color-mix(in srgb,var(--tint) 55%,#143936),#091d21ed)!important}
+.vbox,.vshelf,.vroom{background:var(--vista-glass);border:1px solid var(--vista-edge);backdrop-filter:var(--vista-lens);border-radius:24px;padding:clamp(17px,1.8vw,32px);color:var(--vista-ink);overflow:hidden}
+.vbox{display:flex;flex-direction:column;gap:15px}
+.vhead{flex-wrap:nowrap}
+html body.newui #note .vhead h3{margin:0 auto 0 0;font:610 clamp(19px,1.55vw,28px)/1.2 var(--vista-face);letter-spacing:-.04em;color:inherit;overflow-wrap:anywhere}
+.vbody,.vstack,.vdin,.vshelf{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0}
+.vbody{overflow:auto;max-height:350px;overflow-wrap:anywhere;scrollbar-width:thin}
+.vbody>.vb,.vdin>.vb,.vstack>.vb{align-self:flex-start}
+.vbody>*{flex-shrink:0}
+.vbody .pnext,.vbody .report{margin:0;background:transparent;border:0;padding:0}
+.vbody .taskrow{border-bottom:1px solid var(--vista-hair);padding-block:10px}
+.vslot[style*="--size"] .vbody{max-height:none}
+.vtools{margin:0 0 18px;gap:10px}
+.vtools>.vsub{margin-right:auto;max-width:34vw}
+html body.newui #note .vtools :is(.vf,.vb,.vsub),html body.newui #note .vtools>strong{background:var(--vista-glass);border:1px solid var(--vista-edge);border-radius:22px;backdrop-filter:var(--vista-lens);padding:10px 16px}
+html body.newui #note .vtools .vb.vedit{background:#143631ed;color:white;border:1px solid #ffffff47}
+.today>.vtools{justify-content:flex-end;margin-top:-67px;margin-right:55px;margin-bottom:26px;position:relative;z-index:3;pointer-events:none}
+.today>.vtools>*{pointer-events:auto}
+html body.newui #note .vEdit .vtools .vb.vedit{background:var(--vs-mint);color:var(--vs-deep)}
+.vshelf[hidden]{display:none}
+.vshelf{margin-bottom:20px;padding:16px}
+.vcatalog{display:flex;gap:7px;flex-wrap:wrap;max-height:112px;overflow:auto;scrollbar-width:thin}
+html body.newui #note .vcatalog button{touch-action:none;font-size:13px;padding:7px 12px;cursor:grab}
+.vstrip{border:1px solid #ffffff5c;background:var(--vista-glass);border-radius:18px;padding:6px;gap:5px;flex-wrap:nowrap;cursor:grab;touch-action:none}
+html body.newui #note .vhandle{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;justify-content:flex-start;touch-action:none;background:transparent;cursor:grab;border:none;padding:6px}
+.vEdit .vgrid{background:radial-gradient(#ffffff55 .8px,transparent 1px) 0 0/14px 14px;border-radius:20px;min-height:130px}
+.vgrid>.vb{grid-column:1/-1;background:var(--vista-glass)!important}
+.vtrash{color:var(--vista-sub);border:1px dashed var(--vista-hair);padding:6px;border-radius:12px;text-align:center;font-size:13px}
+.vdrag .vtrash{background:#ffe5dd;color:#a42d26}
+.vtrash.over{outline:2px solid #c14125}
+.vslot.vtarget{outline:3px solid #a2edc5;outline-offset:5px;border-radius:25px}
+.vdrag .moving{opacity:.52}
+body.newui .vghost{position:fixed;inset:0 auto auto 0;pointer-events:none;z-index:9999;background:#123d39;color:#fff;padding:14px 22px;border-radius:17px;border:1px solid #ffffff70;box-shadow:0 10px 32px #05161935}
+.vi.chosen{outline:2px solid var(--vista-tint);outline-offset:1px}
+html body.newui #note .vpoptop{position:absolute;top:15px;right:17px;opacity:0}
+html body.newui #note .vslot:is(:hover,:focus-within) .vpoptop,html body.newui #note .vEdit .vpoptop{opacity:1;background:var(--vista-glass)}
+html body.newui #note .deskList .listHead{padding-right:30px}
+html body.newui #note .deskList .vpoptop{top:clamp(16px,1.8vw,32px);right:12px}
+html body.newui #note .vasset{display:flex;align-items:flex-start;flex-direction:column;flex:1;gap:3px;text-align:left;overflow-wrap:anywhere}
+.vnum{font:550 clamp(45px,5.25vw,90px)/1 var(--vista-face);letter-spacing:-.063em}
+.vtrack{height:8px;overflow:hidden;border-radius:10px;background:var(--vista-hair)}
+.vtrack i{display:block;border-radius:inherit;height:100%;background:linear-gradient(90deg,#2c987d,#87cf9a);transition:width .5s var(--vista-spring)}
+.vpath{border-radius:12px;background:var(--vista-hover);padding:10px;font-size:13px}
+.vpath.live{background:var(--vs-mint);color:#163338}
+body.newui .vd,html body.newui :is(.ocard,.tourcard,#results){background:var(--vista-glass);backdrop-filter:var(--vista-lens);color:var(--vista-ink);border:1px solid var(--vista-edge);border-radius:24px;box-shadow:0 28px 90px #07181942}
+body.newui .vd{width:min(500px,94vw);margin:auto;padding:26px;max-height:88dvh;overflow:auto}
+body.newui .vd.vwide{width:min(1180px,94vw)}
+.vd::backdrop,.osheet{background:#061a2160;backdrop-filter:blur(10px)}
+.vd>.vrow{margin-bottom:20px;flex-wrap:nowrap}
+.vd h2,.vroom strong{margin:0 auto 0 0;letter-spacing:-.04em}
+.vrooms{display:flex;gap:12px;overflow:auto;scroll-snap-type:x mandatory}
+.vroom{display:flex;flex:1 0 min(340px,100%);height:clamp(300px,54vh,620px);flex-direction:column;gap:12px;padding:16px;border-color:var(--vista-hair);scroll-snap-align:start}
+.vmessages{overflow:auto;flex:1;padding:8px 0}
+.vmsg{max-width:92%;background:var(--vista-hover);padding:12px 15px;border-radius:16px;margin-block:9px;white-space:pre-line;overflow-wrap:anywhere}
+.vmsg b{font-size:12px;display:block;margin-bottom:5px}
+.vmsg.mine{background:#19423d;color:white;margin-left:auto}
+.term .vmessages{background:#061b1e;color:#b8e4d7;border-radius:15px;padding:14px;font:14px var(--vista-mono)}
+.term .vsub{color:#b8e4d7}
+html body.newui .vd .vroom textarea.vf{min-height:45px;height:48px}
+.vpage{margin-bottom:25px}
+.vpage>div{margin-right:auto}
+.vpage .vsub{letter-spacing:.15em;font-size:11px;font-weight:650}
+html body.newui #note .vpage h2{color:var(--vista-ink);font:580 clamp(36px,3.8vw,70px)/1.16 var(--vista-face);letter-spacing:-.055em;margin:4px 0}
+html body.newui #note .panel:has(.vpage){min-height:64vh;padding:clamp(22px,3vw,54px);max-width:100%;overflow:auto}
+html body.newui #note .panel:has(.vpage) h1[hidden]{display:none!important}
+html body.newui #note .panel:has(.vpage) :is(.btn,.seg button,.bsearch,.bsort,.bcard,.idea,.trow,.form input,.form select){border-radius:14px;border-color:var(--vista-hair);font-family:var(--vista-face)}
+html body.newui #note .panel:has(.vpage) .bcard{border-radius:21px;padding:17px;background:color-mix(in srgb,var(--vista-glass),white 7%)}
+html body.newui :is(.ocard,#note) .btn.primary{background:#18473e;color:white}
+html body.newui #side{position:absolute;z-index:50;top:3vh;bottom:3vh;left:96px;border-radius:25px;box-shadow:0 25px 85px #07171d50;background:var(--vista-glass);backdrop-filter:var(--vista-lens);border:1px solid var(--vista-edge)}
+html body.newui #graphView{margin:0 var(--vista-gutter) 40px;background:#08222ad9;backdrop-filter:var(--vista-lens);border-radius:32px;overflow:hidden;color:white}
+html body.newui #graphInfo{color:white}
+html body.newui #rail{overflow-y:auto;overflow-x:hidden}
+html body.newui.vsolo :is(#rail,#bar,.phead,.more,.jv){display:none!important}
+html body.newui.vsolo>main{margin:0}
+html body.newui.vsolo #note{padding:20px}
+html body.newui.vsolo .vtools{margin:0 0 18px!important;justify-content:space-between}
+html body.newui.vsolo .vbody{max-height:none}
+@container(max-width:495px){
+html body.newui #note .vslot .projectLine{gap:7px;grid-template-columns:36px minmax(0,1fr) 60px 20px}
+html body.newui #note .vslot .lineTrack{display:none}
+}
+@media(max-width:1080px){.vshortcuts{display:none}.vtools>.vsub{display:none}}
+@media(max-width:780px){
+html body.newui #rail{overflow:auto hidden}
+html body.newui #side{left:10px;top:12px;bottom:84px;max-width:93vw}
+html body.newui #note .vgrid{display:flex;flex-direction:column;gap:14px}
+html body.newui #note .vtools{margin:0 0 14px;gap:6px}
+html body.newui #note .vtools :is(.vb,.vf){font-size:13px;padding:9px 12px}
+html body.newui #note .today>.vtools{margin:-41px 54px 14px 0;justify-content:flex-end}
+html body.newui #note .dashwrap:not(.editing) .jvtop{min-height:195px;padding-bottom:45px}
+html body.newui #note .jvtop .jvsyncw{bottom:0}
+html body.newui #note .vpanel{flex:auto}
+html body.newui #note .vpoptop{opacity:1;top:12px}
+html body.newui #note .focusPane .vpoptop{top:auto;bottom:79px;right:9px}
+html body.newui #note .vbox{padding:18px}
+html body.newui #note .vshelf{padding:12px}
+html body.newui #note .vshelf .vrow>.vf:first-child{flex-basis:100%}
+html body.newui #note .panel:has(.vpage){padding:17px}
+.vpage{margin-bottom:16px}.vpage>div{flex-basis:100%}
+body.newui .vd{padding:16px}
+html body.newui #note .vstrip .vi{width:26px}
+html body.newui #note .vstrip{gap:2px}
+html body.newui #note .vslot .focusPane{scroll-margin-bottom:96px}
+html body.newui #note .vslot{scroll-margin-bottom:96px}
+}
+.vtip{position:fixed;z-index:91;background:#102527f2;color:white;font:500 13px var(--vista-face);padding:10px 15px;border-radius:12px;pointer-events:none;max-width:290px}
+.vtip[hidden]{display:none}
+.vfilm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html body.newui #note button.vshot{display:block;position:relative;padding:0;overflow:hidden;border:none;background:#0e272c;aspect-ratio:2.1;border-radius:14px;cursor:zoom-in}
+.vshot img,.vpreview{width:100%;height:100%;object-fit:cover;display:block;transition:transform .65s var(--vista-spring)}
+.vshot:hover img{transform:scale(1.05)}
+.vshot span{position:absolute;inset:auto 0 0;padding:16px 10px 8px;text-align:left;background:linear-gradient(transparent,#051a22e6);color:white;font-size:12px}
+.vpreview{height:auto;max-height:58vh;object-fit:contain}
+.vtasks{margin-top:24px;padding-top:20px;border-top:1px solid var(--vista-hair)}
+.vtasks h3{margin:0 auto 0 0!important;letter-spacing:-.04em}
+.vtasks>.vrow{margin-bottom:20px}
+.vcomposer{display:flex;gap:12px;margin:0 0 24px}
+.vcomposer input{flex:1}
+html body.newui #note .vmonitor{background:linear-gradient(140deg,#1d4546e8,#071c22f2);color:white;border-color:#ffffff30;--vista-sub:#c3d6d4;--vista-ink:#f7fcfc;--vista-hover:#ffffff15;--vista-hair:#ffffff25;--vista-glass:#234442}
+.vwave{height:56px;display:flex;align-items:center;gap:3px}
+.vwave i{border-radius:8px;display:block;flex:1;background:#91b3ad;transform-origin:center}
+.vwave i.past{background:#a4f6c1}
+.vwave.live i{animation:vpulse 1.15s ease-in-out infinite alternate}
+@keyframes vpulse{0%{transform:scaleY(.47)}100%{transform:scaleY(1.17)}}
+html body.newui .vd.vwide .vroom textarea.vf{min-height:44px;height:53px}
+html body.newui #note .panel:has(.vpage){margin-top:clamp(125px,18vh,196px);position:relative;overflow:visible;min-height:0}
+html body.newui #note .vpage{position:absolute;bottom:100%;left:0;right:0;margin:0;padding:0 0 clamp(20px,4vh,52px)}
+html body.newui #note .vpage :is(.vsub,h2){color:white;text-shadow:0 3px 25px #0e222648}
+html body.newui #note .vpage h2{font-size:clamp(40px,5vw,84px)}
+html body.newui #note .vpage .vb:not(.solid){background:var(--vista-glass)}
+html body.newui #note .panel:has(.vpage) .bhead{flex-wrap:wrap}
+html body.newui #note .jvtop .jvsyncw{bottom:8px}
+html body.newui #note .vtools .vb.vedit{white-space:nowrap}
+html body.newui #note .vtasks select{max-width:49%}
+html body.newui #note .vslot .vhead .vi{background:transparent}
+html body.newui #note .vslot .vhead .vi:hover{background:var(--vista-hover)}
+html body.newui #note .vslot .vbody{scrollbar-color:#79918b66 transparent}
+html body.newui #note .vEdit .vtools .vsub{display:none}
+html body.newui #note .vEdit .vtools{justify-content:flex-end}
+@media(min-width:781px){html body.newui #note .vEdit .vtools{position:sticky;top:6px;z-index:10}}
+@media(max-width:780px){
+ html body.newui #note .panel:has(.vpage){margin-top:158px}
+ html body.newui #note .vpage h2{font-size:clamp(30px,9vw,54px)}
+ html body.newui #note .jvtop .jvsyncw{bottom:-11px}
+ html body.newui #note .vpage{padding-bottom:18px}
+ html body.newui #note .vtasks select{max-width:100%}
+ html body.newui #note .vEdit .vtools>.vb:not(.vedit),html body.newui #note .vEdit .vtools>.vf{display:none}
+ html body.newui #note .vEdit .vtools{position:sticky;top:4px;z-index:11;justify-content:flex-end}
+ html body.newui #note .vEdit .vtools .vb.vedit{box-shadow:0 5px 16px #0e34372a}
+ html body.newui #note .panel:has(.vpage) .seg{flex-wrap:wrap}
+ html body.newui #note .vbody{max-height:380px}
+ html body.newui #bar .cmd #q{padding-left:32px;background-position:10px center}
+}
+@media(max-width:430px){html body.newui #bar:has(#back:not([hidden])) .vistaBrand{font-size:0}}
+
+html body.newui #note #vistaStatus.vagents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:14px}
+.vagent{background:var(--vista-hover);padding:19px;border-radius:20px;display:grid;gap:12px}
+.vagent strong{font-size:21px;letter-spacing:-.03em}
+html body.newui #note .kiterm{height:auto;min-height:0}
+html body.newui #note .panel[data-route=orders] .form{display:flex;flex-wrap:wrap}
+html body.newui #note .panel[data-route=orders] .form input{min-width:min(185px,100%)}
+html body.newui #note .panel[data-route=orders] .form select{max-width:100%}
+html body.newui #note .panel[data-route=orders] .form .btn{flex-shrink:0}
+html body.newui #note .vgrid .vasset .vsub{word-break:break-word}
+html body.newui #note .vEdit .vtools .vb.vedit{pointer-events:auto}
+html body.newui .vslot[style*="--size"]>.vpanel{flex:none}
+html body.newui #note .vslot .vhead{align-items:center}
+html body.newui .vslot .vhead h3{min-width:0}
+@media(min-width:781px){html body.newui #note .jvtop .jvsyncw{bottom:8px}}
+@media(max-width:780px){html body.newui #note .vslot .focusPane .vpoptop{right:12px;bottom:10px;display:flex}
+html body.newui #note .vslot .focusPane .goProject{margin-right:35px;width:calc(100% - 35px)}
+html body.newui #note .vslot .focusPane .vpoptop{bottom:27px}
+html body.newui #note .vslot .focusPane .dial{align-self:center}
+html body.newui #note .vslot .focusPane .focusHead{font-size:11px}}
+html body.newui #note .vEdit .vtools{position:relative;top:auto}
+html body.newui #note .vEdit .vtools>:not(.vedit){display:none}
+.vend{margin:18px 0;justify-content:flex-end}
+html body.newui #note .vend .vb:not(.solid){background:var(--vista-glass)}
+html body.newui #note .vEdit .vshelf{gap:9px}
+html body.newui #note .vtools .vb.vfolder{width:42px;height:42px;padding:0;border-radius:50%;margin-right:auto}
+html body.newui #note .vfolder svg{width:20px;height:20px}
+html body.newui #note .vtools{align-items:center}
+html body.newui #note .mmhead h1{letter-spacing:-.03em;max-width:100%}
+html body.newui #note .vhead{gap:4px}
+html body.newui #note .vhead .vi{color:inherit;opacity:.72}
+html body.newui #note .vhead .vi:hover{opacity:1}
+@media(hover:hover) and (pointer:fine){
+  html body.newui #note .vslot:not(:hover,:focus-within) .vhead .vdetach{opacity:0}
+  html body.newui #note .vEdit .vslot .vhead .vdetach{opacity:1}
+}
+@media(prefers-reduced-motion:no-preference){
+  html body.newui #note .vhead .vi{transition:opacity .2s,background .2s}
+  html body.newui #bar #back:not([hidden]){animation:vistaBack .3s var(--vista-spring)}
+  @keyframes vistaBack{from{transform:translateX(6px);opacity:0}to{transform:none;opacity:1}}
+}
+@media(max-width:780px){
+  html body.newui #note .vtools .vb.vfolder{width:38px;height:38px}
+}
+
+/* Echte App: Check-up-Zeile neben dem Aktualisieren-Knopf in einer Zeile halten. */
+html body.newui #note .jvtop .jvsyncw{white-space:nowrap;align-items:center;gap:10px;font-size:12.5px;color:#ffffffc4}
+html body.newui #note .jvtop .jvsyncw .jvsync{position:static;color:inherit}
+
+/* ---------- Aussehen: Oberfläche, Farbpalette, Hintergrund (17.12.2026) ---------- */
+html:root[data-surface=matt]{--vista-lens:none;--vista-glass:rgba(250,251,248,.985)}
+html:root[data-surface=matt][data-mode=dunkel]{--vista-glass:rgba(23,33,39,.985)}
+html[data-surface=matt] :is(.deskList,.focusPane,.vbox,.phead,.hb,.bcard){box-shadow:0 1px 2px #0000001a,0 8px 24px #00000014!important}
+html:root[data-surface=glanz]{--vista-lens:blur(32px) saturate(190%);--vista-glass:rgba(255,255,255,.74);--vista-edge:rgba(255,255,255,.85)}
+html:root[data-surface=glanz][data-mode=dunkel]{--vista-glass:rgba(20,32,40,.66);--vista-edge:rgba(255,255,255,.28)}
+html[data-surface=glanz] :is(.deskList,.vbox,.phead,.hb,.bcard){background-image:linear-gradient(165deg,#ffffff4d 0%,#ffffff00 42%)!important;box-shadow:inset 0 1px 0 #ffffffb0,0 18px 60px #0000001f!important}
+html:root[data-palette=ozean]{--vista-tint:#1c5e8a}html:root[data-palette=ozean][data-mode=dunkel]{--vista-tint:#9fd0f2}
+html:root[data-palette=lavendel]{--vista-tint:#5a49b0}html:root[data-palette=lavendel][data-mode=dunkel]{--vista-tint:#c9bff8}
+html:root[data-palette=koralle]{--vista-tint:#b0453a}html:root[data-palette=koralle][data-mode=dunkel]{--vista-tint:#f5b2a5}
+html:root[data-palette=graphit]{--vista-tint:#2e393f}html:root[data-palette=graphit][data-mode=dunkel]{--vista-tint:#d6dee1}
+html:root[data-palette=sand]{--vista-tint:#8a5a1c}html:root[data-palette=sand][data-mode=dunkel]{--vista-tint:#efcf9a}
+html[data-scene]:not([data-scene=berge]):not([data-scene=eigen]) .mountains{display:none}
+.vlook .vlrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:6px 0 16px}
+.vlook .vltile{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px;border-radius:16px;border:1.5px solid transparent;background:none;cursor:pointer;color:var(--vista-ink);font:12.5px var(--vista-face)}
+.vlook .vltile i{display:block;height:58px;border-radius:12px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px #0000001a}
+.vlook .vltile[aria-pressed=true]{border-color:var(--vista-tint);background:var(--vista-hover)}
+.vlook .vltile:focus-visible{outline:2px solid var(--vista-tint);outline-offset:2px}
+.vlook h3{margin:4px 0 0;font:600 14px var(--vista-face);color:var(--vista-ink)}
+.vlook p{margin:2px 0 0;color:var(--vista-sub);font-size:12.5px}
+
+/* Projekte im Fokus (mehrere Karten, Art: Arbeiten / Überwachen / Ziel) · 19.12.2026 */
+html body.newui #note .focusPane.focusMany{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;padding:16px 16px 18px;background:var(--vista-glass);border-color:var(--vista-edge);color:inherit}
+html body.newui #note .focusPane.focusMany .vpoptop{top:12px;bottom:auto;right:12px}
+.focusMany .fHead{display:flex;align-items:center;gap:10px;padding-right:44px}
+.focusMany .focusHead{display:flex;align-items:center;gap:7px;font-weight:600;font-size:15px;flex:1}
+.focusMany .fAdd,.focusMany .fGo,.focusMany .fKind,.fDrop{font:inherit;font-size:12.5px;border-radius:999px;border:1px solid var(--vista-edge);background:#ffffff1c;color:inherit;padding:5px 11px;cursor:pointer}
+.focusMany .fAdd:hover,.focusMany .fGo:hover{background:#ffffff33}
+.focusMany .fGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.focusMany .fCard{display:flex;flex-direction:column;gap:10px;min-height:178px;padding:14px 15px;border-radius:calc(var(--vista-radius) - 6px);background:linear-gradient(150deg,#26464394,#061e22c9);border:1px solid #ffffff30;color:#fff;box-shadow:inset 0 1px 0 #ffffff24}
+.focusMany .fCard[data-kind=ueberwachen]{background:linear-gradient(150deg,#2a3c5294,#08142ac9)}
+.focusMany .fCard[data-kind=ziel]{background:linear-gradient(150deg,#4a3e2894,#1f1406c9)}
+.focusMany .fTop{display:flex;align-items:center;gap:8px}
+.focusMany .fTitle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:none;border:0;color:inherit;font:inherit;font-weight:600;font-size:14.5px;cursor:pointer;padding:0;text-align:left}
+.focusMany .fTitle span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.focusMany .fKind{padding:3px 8px;font-size:11.5px;background:#ffffff1a;color:#fff;appearance:none}
+.focusMany .fKind option{color:#111}
+.focusMany .fDrop{padding:1px 8px;opacity:.55;background:none;border-color:transparent;color:#fff}
+.focusMany .fDrop:hover{opacity:1;background:#ffffff22}
+.focusMany .fBody{display:flex;flex-direction:column;gap:6px;flex:1}
+.focusMany .fBig{font:560 34px/1 var(--vista-face);letter-spacing:-.04em}
+.focusMany .fBig small{font-size:.5em}
+.focusMany .fBar{display:block;height:6px;border-radius:9px;background:#ffffff24;overflow:hidden}
+.focusMany .fBar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#f8f2ab,#b3f4bf 50%,#52dbbd)}
+html:root[data-palette]:not([data-palette=salbei]) .focusMany .fBar i{background:var(--vista-tint)}
+.focusMany .fLabel{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.65;margin-top:4px}
+.focusMany .fNext,.focusMany .fGoal{font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.focusMany .fGoal{font-size:15px;font-weight:550}
+.focusMany .fMeta{font-size:12px;opacity:.72}
+.focusMany .fState{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:550}
+.focusMany .fState i{width:9px;height:9px;border-radius:50%;background:#9aa4ad;flex:none}
+.focusMany .fState[data-state=laeuft] i{background:#4ade80;box-shadow:0 0 0 0 #4ade8099;animation:fPulse 1.6s infinite}
+.focusMany .fState[data-state=wartet] i{background:#fbbf24}
+.focusMany .fState[data-state=offen] i{background:#7dd3fc}
+@keyframes fPulse{70%{box-shadow:0 0 0 8px #4ade8000}100%{box-shadow:0 0 0 0 #4ade8000}}
+.focusMany .fFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.focusMany .fFoot .fMeta{margin-right:auto}
+.focusMany .fGo{display:inline-flex;align-items:center;gap:5px;color:#fff}
+.focusMany .fGo.fPlain{background:none}
+.focusMany .fEmpty{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;align-items:flex-start;padding:18px;border-radius:14px;border:1.5px dashed var(--vista-edge);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.focusMany .fEmpty span{opacity:.7;font-size:13px}
+.deskList .lineStar{display:flex;align-items:center;justify-content:center;font-size:16px;opacity:.35;cursor:pointer}
+.deskList .lineStar[aria-pressed=true]{opacity:1;color:#f5c451}
+.deskList .projectLine:hover .lineStar{opacity:.8}
+.fPick{display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow:auto;margin-top:10px}
+.fPickRow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.fPickRow:hover{background:#7f7f7f22}
+.fPickRow span{flex:1}
+.fPickRow small{opacity:.6}
+
+/* Alte Ordo-Flächen (Karten, Spalten, Felder) im Vista-Glas statt deckend · 19.12.2026 */
+html body.newui :is(#note,.osheet,dialog,#tdock,.tourcard){--sunk:rgba(0,0,0,.04);--raise:rgba(255,255,255,.5);--w-bg:rgba(255,255,255,.5);--panel:rgba(255,255,255,.35);--hover:rgba(0,0,0,.05);--code:rgba(0,0,0,.04)}
+html[data-mode=dunkel] body.newui :is(#note,.osheet,dialog,#tdock,.tourcard){--sunk:rgba(0,0,0,.2);--raise:rgba(255,255,255,.055);--w-bg:rgba(255,255,255,.055);--panel:rgba(0,0,0,.18);--hover:rgba(255,255,255,.08);--code:rgba(0,0,0,.25)}
+html body.newui #note .today .tleft:not([hidden]){background:var(--vista-glass);backdrop-filter:var(--vista-lens);border:1px solid var(--vista-edge);border-radius:var(--vista-radius);box-shadow:inset 0 1px 0 #ffffff28,0 15px 70px #02131918}
+html body.newui #bar :is(button,a){white-space:nowrap}
+html body.newui #note section.phead{padding:24px 28px 20px!important;background:var(--vista-glass)!important;backdrop-filter:var(--vista-lens);border:1px solid var(--vista-edge);border-radius:var(--vista-radius);box-shadow:inset 0 1px 0 #ffffff28,0 15px 70px #02131918}
+html body.newui .osheet .ocard{backdrop-filter:var(--vista-lens)}
+html body.newui #bar .umini{min-width:0;flex-shrink:1;overflow:hidden}
+html body.newui #bar :is(#cmd,.cmd){flex-shrink:1;min-width:150px}
+/* Heller Modus: Text direkt auf der Landschaft lesbar halten */
+html[data-mode=hell] body.newui #note .dashwrap .jv>:is(.jvaff,.jvgoals,.jvtop) :is(.jvsync,.jvgoal,.jvpill),html[data-mode=hell] body.newui #note .dashwrap .jv>.jvaff,html[data-mode=hell] body.newui #note .dashwrap .jvgoals,html[data-mode=hell] body.newui #bar .umini{color:#fff!important;text-shadow:0 1px 3px #0008}
+html[data-mode=hell] body.newui #note .dashwrap :is(.jvgoal,.jvpill){background:#ffffff2e!important;border-color:#ffffff55!important}
+html[data-mode=hell] body.newui #bar .umini *,html[data-mode=hell] body.newui #note .dashwrap .jvgoals *{color:#fff!important}
+html body.newui #bar :is(#cmd,.cmd){min-width:210px}
+html body.newui #tdock{background:var(--vista-glass)!important;backdrop-filter:var(--vista-lens);border-left:1px solid var(--vista-edge)}
+html:root[data-theme=ueber]{--accent-ink:#fff}
+html:root[data-theme=ueber][data-mode=dunkel]{--accent-ink:#06201b}
+html body #toast .toastAct{margin-left:10px;font:inherit;font-weight:600;border:0;border-radius:999px;padding:4px 12px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+html body #toast.act{pointer-events:auto}
+/* Notiz bearbeiten */
+.noteEdit{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 12px}
+.noteEdit .muted{margin-right:auto}
+.noteText{width:100%;box-sizing:border-box;min-height:360px;resize:vertical;padding:16px 18px;border-radius:16px;border:1px solid var(--vista-edge);background:var(--raise);color:inherit;font:14px/1.6 var(--vista-mono);outline:none}
+.noteText:focus{border-color:var(--accent)}
+/* Einzelne Notiz und Einrichtung: mittige Lesekarte im Glas statt links klebend */
+html body.newui #note:not(:has(.panel)):not(:has(.dashwrap)):not(:has(.mmwrap)):not(:has(.boardwrap)){
+ box-sizing:border-box;width:calc(100% - 2*var(--vista-gutter));max-width:1100px;margin:8px auto 50px;padding:34px clamp(22px,3vw,48px);
+ background:var(--vista-glass);backdrop-filter:var(--vista-lens);border:1px solid var(--vista-edge);border-radius:var(--vista-radius);box-shadow:inset 0 1px 0 #ffffff28,0 15px 70px #02131918}
+/* Suche als Befehlspalette */
+html body.newui #results{position:absolute;top:calc(100% + 8px);left:0;width:min(620px,calc(100vw - 140px));max-height:min(70vh,640px);padding:8px;z-index:60;box-sizing:border-box}
+html body.newui #results .hsec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vista-sub);padding:10px 10px 4px}
+html body.newui #results .hit{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:14px}
+html body.newui #results .hit.sel,html body.newui #results .hit:hover{background:var(--vista-hover)}
+html body.newui #results .hit.sel{box-shadow:inset 0 0 0 1px var(--accent)}
+html body.newui #results .hsKind{flex:0 0 58px;font-size:10.5px;font-weight:600;color:var(--accent);padding-top:3px}
+html body.newui #results .hsBody{min-width:0;flex:1}
+html body.newui #results .hit .t{font-size:13.5px;font-weight:600;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+html body.newui #results .hit .p{font-size:11.5px;color:var(--vista-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kiNew{display:flex;gap:8px;margin-top:12px;align-items:center}
+.kiNew input{flex:1;min-width:0}
+.today>.vtools{margin:22px 0 14px!important}
+html body.newui #note section.phead,html body.newui #note section.phead .phrow h1{color:var(--vista-ink)}
+/* Verbrauchsleiste oben: eigene Glasfläche, im Hellen dunkle Schrift statt Weiß auf hellem Himmel */
+html body.newui #bar #umini{background:var(--vista-glass);backdrop-filter:var(--vista-lens);border:1px solid var(--vista-edge);border-radius:999px;padding:8px 16px}
+html[data-mode=hell] body.newui #bar .umini *{color:var(--vista-ink)!important;text-shadow:none!important}
+html body.newui #note .dashwrap .jvsync{background:var(--vista-glass);backdrop-filter:var(--vista-lens);border:1px solid var(--vista-edge);border-radius:999px;padding:6px 12px}
+html[data-mode=hell] body.newui #note .dashwrap .jvsync{color:var(--vista-ink)!important;text-shadow:none!important}
+html[data-mode=hell] body.newui #note .dashwrap .jv>:is(.jvaff,.jvgoals,.jvtop) .jvsyncw .jvsync{color:var(--vista-ink)!important;text-shadow:none!important}
+html body.newui .focusMany .focusHead{color:var(--vista-ink)}
+/* Schmale Fenster: Verbrauchsleiste oben weglassen (steht auch auf der KI-Seite), damit Profil sichtbar bleibt */
+@media(max-width:1100px){html body.newui #bar #umini{display:none}}
+.noVault{max-width:560px;margin:40px auto;text-align:center;padding:34px 30px;border-radius:var(--vista-radius);background:var(--vista-glass);border:1px solid var(--vista-edge);backdrop-filter:var(--vista-lens)}
+.noVault h2{margin:0 0 10px;font-size:24px}.noVault p{color:var(--vista-sub);margin:0 0 20px}
+h1.setupTitle{display:flex;align-items:center;gap:14px}h1.setupTitle .ordomark{width:.9em;height:.9em;flex:none}
+html body.newui #note .dashwrap .jvsync:empty{display:none}
+/* Ladezustand beim Seitenwechsel */
+html body.newui #note{transition:opacity .18s ease}
+html body.newui.navLoading #note{opacity:.55}
+html body.newui.navLoading::after{content:"";position:fixed;left:0;top:0;height:3px;width:100%;z-index:999;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:navbar 1s linear infinite}
+@keyframes navbar{from{background-position:-40% 0}to{background-position:140% 0}}
+@media(prefers-reduced-motion:reduce){html body.newui.navLoading::after{animation:none;background:var(--accent);opacity:.6}}
+html body.newui .noVault .nvPath{display:block;margin:4px auto 16px;max-width:90%;padding:6px 10px;border-radius:8px;background:rgba(127,127,127,.12);font-size:12px;word-break:break-all}
+html body.newui .noVault .nvRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* Projektart (E1, 20.12.2026) */
+.kindChip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;border:1px dashed var(--vista-edge);background:transparent;color:var(--vista-sub);font:inherit;font-size:13px;cursor:pointer}
+.kindChip.set{border-style:solid;background:color-mix(in srgb,var(--vista-tint) 16%,var(--vista-glass));color:var(--vista-ink)}
+.kindChip i{font-style:normal;font-size:15px;line-height:1}
+.kindChip:hover{background:color-mix(in srgb,var(--vista-tint) 22%,var(--vista-glass))}
+.kindDlg{max-width:min(560px,92vw)}
+.kindChoices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kindChoice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:18px;border-radius:18px;border:1px solid var(--vista-edge);background:var(--vista-glass);color:var(--vista-ink);font:inherit;text-align:left;cursor:pointer}
+.kindChoice i{font-style:normal;font-size:30px;line-height:1;color:var(--vista-tint)}
+.kindChoice small{color:var(--vista-sub);line-height:1.35}
+.kindChoice.on{outline:2px solid var(--vista-tint);outline-offset:-2px;background:color-mix(in srgb,var(--vista-tint) 14%,var(--vista-glass))}
+.kindGoal{display:flex;flex-direction:column;gap:10px}
+.kindBis{display:flex;align-items:center;gap:10px;color:var(--vista-sub);font-size:13px}
+.kindBis .vf{flex:0 1 210px;width:210px;min-width:0}
+.kindDlg .vdin{overflow-x:hidden}
+.kindFoot{justify-content:flex-end}
+.kindHint{margin-right:auto;color:var(--vista-sub);font-size:13px}
+.kindProg{display:flex;align-items:center;gap:12px;margin-top:10px}
+.kindBar{flex:1;max-width:420px;height:8px;border-radius:99px;background:color-mix(in srgb,var(--vista-ink) 12%,transparent);overflow:hidden}
+.kindBar i{display:block;height:100%;border-radius:inherit;background:var(--vista-tint)}
+.fUntil{font-weight:400;opacity:.8}
+.fGoalSet{cursor:pointer;text-decoration:underline dotted}
+@media (max-width:640px){.kindChoices{grid-template-columns:1fr}}
+
+/* Fortschrittsring (E2, 20.12.2026) */
+.oring{position:relative;display:inline-grid;place-items:center;width:var(--rs);height:var(--rs);flex:0 0 var(--rs)}
+.oring svg{position:absolute;inset:0;width:100%;height:100%}
+.oring .ort{fill:none;stroke:color-mix(in srgb,currentColor 16%,transparent)}
+.oring .orf{fill:none;stroke:var(--vista-tint,var(--accent));stroke-linecap:round;transition:stroke-dasharray .6s cubic-bezier(.2,.8,.2,1)}
+.oring.full .orf{stroke:var(--vs-mint,var(--vista-tint))}
+.oring b{position:relative;font:600 calc(var(--rs)*.27)/1 var(--vista-face);letter-spacing:-.03em}
+.oring b small{font-size:.55em;font-weight:500;opacity:.75}
+.oring>.crest{position:relative;transform:scale(.78)}
+@media (prefers-reduced-motion:reduce){.oring .orf{transition:none}}
+.focusMany .fRow{display:flex;align-items:center;gap:16px;min-width:0}
+.focusMany .fCol{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.focusMany .fRow .oring{color:inherit}
+.deskList .tileGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;padding:6px 4px 4px}
+html body.newui #note .projectTile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px 12px;border:0;border-radius:18px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-width:0}
+html body.newui #note .projectTile:hover{background:var(--vista-hover)}
+.projectTile .lineName{font-weight:600;font-size:13.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.projectTile .tileSub{font-size:12px;color:var(--vista-sub)}
+.projectTile .lineStar{position:absolute;top:8px;right:10px;opacity:.35}
+.projectTile .lineStar[aria-pressed=true]{opacity:1;color:#e8a92c}
+.projectTile:hover .lineStar{opacity:.8}
+.projectTile .tileKind{position:absolute;top:8px;left:12px;font-size:14px;color:var(--vista-tint);opacity:.85}
+.vringrow{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.vringrow .oring b{font-size:34px}
+html body.newui #note .bcard .bct{align-items:center;gap:10px}
+html body.newui #note .bcard .bct .oring{margin-left:auto;font-size:11px}
+html body.newui #note .bcard .bct .oring b{font-size:11.5px}
+.bkindic{font-size:15px;color:var(--vista-tint)}
+html body.newui #note .bcard .bnext{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+html body.newui #note .vslot .task .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html body.newui #note .phead .pgoal{display:flex;align-items:baseline;gap:8px;min-width:0}
+html body.newui #note .phead .pgoal .rlabel{flex:0 0 auto}
+html body.newui #note .phead .pgoaltx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help}
+html body.newui #note .phead .pgoal>.small{flex:0 0 auto;white-space:nowrap}
+
+/* Terminal-Reiter: Zustand je KI sichtbar (E3, 20.12.2026) */
+.tdtab{position:relative}
+.tdtab.st-läuft:not([data-act=arbeitet]) i{animation:none}
+.tdtab[data-act=arbeitet] i{opacity:1;animation:pulse 1.1s infinite;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 12%,transparent)}
+.tdtab[data-act=bereit] i{opacity:1}
+.tdtab[data-act=aus] i{opacity:.3}
+.tdtab[data-act=beendet] i,.tdtab[data-act=kontingent] i{opacity:.5;outline:1.5px solid currentColor;outline-offset:1px;background:transparent!important}
+.tdtab.unread::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#e8a92c;box-shadow:0 0 0 2px var(--vista-glass,#fff)}
+.tdpeek[data-act=arbeitet] i{animation:pulse 1.1s infinite}
+#termBtn.unread .dot,#termBtn[data-busy]:not([data-busy=""]) .dot{display:block;background:#e8a92c}
+@media (prefers-reduced-motion:reduce){.tdtab[data-act=arbeitet] i,.tdpeek[data-act=arbeitet] i{animation:none}}
+
+/* Gruppenchat (E4, 20.12.2026) */
+.tdmain{position:relative}
+.tdmain.grouping>.tdterms,.tdmain.grouping>.tdside{visibility:hidden}
+.tdgroup{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;padding:10px;background:var(--vista-glass,var(--bg));border-radius:16px;z-index:3;min-height:0}
+.grhead{display:flex;align-items:center;gap:8px}
+.grhead strong{margin-right:auto;font-size:15px}
+.grproj,.grto{max-width:220px}
+.grmembers{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grchip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:1px dashed var(--vista-edge,#ccc);background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer;opacity:.7}
+.grchip.on{border-style:solid;opacity:1;background:color-mix(in srgb,var(--vista-tint,#2a7) 12%,transparent)}
+.grchip i{width:8px;height:8px;border-radius:50%}
+.grchip[data-act=arbeitet] i{animation:pulse 1.1s infinite}
+.grchip[data-act=aus] i{opacity:.35}
+.grchip small{color:var(--vista-sub,#777);font-size:11px}
+.grstart{font:inherit;font-size:12px;padding:4px 10px;border-radius:99px;border:0;background:var(--vs-deep,#1d4d43);color:#fff;cursor:pointer}
+.grlist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px}
+.grempty{color:var(--vista-sub,#777);font-size:13px;text-align:center;margin:auto}
+.grmsg{max-width:88%;align-self:flex-start;padding:10px 13px;border-radius:16px 16px 16px 6px;background:color-mix(in srgb,var(--vista-ink,#000) 6%,transparent)}
+.grmsg.me{align-self:flex-end;border-radius:16px 16px 6px 16px;background:color-mix(in srgb,var(--vista-tint,#2a7) 18%,transparent)}
+.grwho{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px}
+.grwho i{width:8px;height:8px;border-radius:50%}
+.grwho span{color:var(--vista-sub,#777)}
+.grtext{white-space:pre-wrap;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
+.grfoot{display:flex;flex-direction:column;gap:6px}
+.grin{min-height:64px;resize:vertical;font:inherit;padding:10px 12px;border-radius:14px;border:1px solid var(--vista-edge,#ccc);background:transparent;color:inherit}
+.grrow{display:flex;gap:8px;justify-content:flex-end}
+.grnote{margin:0;font-size:11.5px;color:var(--vista-sub,#777)}
+@media (prefers-reduced-motion:reduce){.grchip[data-act=arbeitet] i{animation:none}}
+/* Dirigent (E5) */
+.grboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.grboard[hidden]{display:none}
+#tdock .grcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--vista-edge,#ddd);background:transparent;color:inherit;font:inherit;cursor:pointer;min-width:0}
+#tdock .grcard:hover{background:var(--vista-hover,rgba(0,0,0,.04))}
+.grcard[data-act=arbeitet] .grwho i{animation:pulse 1.1s infinite}
+.grcard[data-act=aus]{opacity:.65}
+.grwhere{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grlast{font:11.5px/1.35 var(--vista-mono,monospace);color:var(--vista-sub,#777);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+#tdock .grcard .grwho{flex-wrap:nowrap;white-space:nowrap;min-width:0}
+#tdock .grcard .grwho span{overflow:hidden;text-overflow:ellipsis}
+#tdock .grcard{border-color:color-mix(in srgb,var(--vista-ink,#000) 12%,transparent);background:color-mix(in srgb,var(--vista-ink,#000) 3%,transparent)}
+
+/* Graph (E6, 20.12.2026) */
+.graphBar{position:absolute;left:16px;top:14px;display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(10,16,26,.55);backdrop-filter:blur(12px);z-index:2}
+.graphBar .gbtn{font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:0;background:transparent;color:#dfe4ee;cursor:pointer}
+.graphBar .gbtn.on{background:rgba(255,255,255,.9);color:#10202a;font-weight:600}
+#legend .lgrow.click{cursor:pointer;border-radius:6px;padding:1px 4px;margin:0 -4px}
+#legend .lgrow.click:hover{background:rgba(255,255,255,.08)}
+#legend .lgrow.on{background:rgba(255,255,255,.16);font-weight:600}
+html body.newui #graphView #legend{background:rgba(10,16,26,.6);color:#e6ebf3;border:0;backdrop-filter:blur(12px)}
+
+/* Nutzertest 20.12.: Terminal daneben offen → Seite schmal. Bausteine untereinander statt gequetscht. */
+html body.newui #view{container-type:inline-size;container-name:ordoview}
+@container ordoview (max-width:880px){
+  .vgrid .vslot{grid-column:1 / -1 !important}
+}
+
+/* Beschriftete Leiste (Nutzertest 20.12.) */
+@media (min-width:781px){
+  html body.newui.railLabels #rail{width:184px;align-items:stretch;padding:10px}
+  html body.newui.railLabels #rail .rl{width:100%;justify-content:flex-start;gap:12px;padding:0 12px}
+  html body.newui.railLabels #rail .rl span{display:inline!important;font:500 14px var(--vista-face);white-space:nowrap;color:inherit}
+  html body.newui.railLabels #rail :is(.spacer,.rsep){width:100%}
+  html body.newui.railLabels>main{margin-left:212px}
+  html body.newui.railLabels #rail .railLbl svg{transform:none}
+}
+html body.newui #rail .railLbl{opacity:.75}
+html body.newui:not(.railLabels) #rail .railLbl svg{transform:rotate(180deg)}
+@media (max-width:780px){html body.newui #rail .railLbl{display:none}}
+
+/* „Was darf die KI?“ */
+.trustDlg{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:#0008;backdrop-filter:blur(6px)}
+.trustCard{width:min(720px,calc(100vw - 40px));max-height:calc(100vh - 60px);overflow:auto;padding:24px 28px;border-radius:24px;background:var(--panel,#16262b);color:var(--text,#eef);box-shadow:0 20px 60px #0007;font-size:15px;line-height:1.5}
+.trustHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.trustHead h2{margin:0;font-size:22px}
+.trustCard h3{margin:18px 0 6px;font-size:16px}
+.trustCard ul{margin:0;padding-left:20px}
+.trustTable{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.trustTable th,.trustTable td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line,#ffffff22);vertical-align:top}
+.trustTable tr:first-child th{font-weight:700}
+.trustTable td{color:var(--muted-strong,inherit)}
+.linkish{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+/* Loop 3 F0: Einrichtung ohne Ablenkung – nur der Assistent */
+html body.newui.insetup #rail,html body.newui.insetup #umini,html body.newui.insetup #termBtn,html body.newui.insetup #inboxBtn,html body.newui.insetup .vistaProfile,html body.newui.insetup #bar .cmd,html body.newui.insetup #bar .vb{display:none!important}
+html body.newui.insetup>main{margin-left:0!important}
+html body.newui.insetup{padding-left:0!important}
+
+/* Loop 3 F1: geführter erster Weg */
+.fr-wiz .su-wbody{padding:34px 38px}
+.fr-wiz h1{font-size:34px!important}
+.fr-big{display:block;width:100%;font-size:20px!important;padding:14px 16px!important;border-radius:14px!important;margin:14px 0 6px}
+.fr-err{min-height:1.2em;margin:4px 0}
+.fr-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 4px}
+.fr-chips .btn{border-radius:999px}
+.fr-skip{display:block;margin-top:18px;font-weight:500;color:var(--muted)!important}
+.fr-steps{display:grid;gap:10px;margin:16px 0 4px}
+.fr-step{display:flex!important;align-items:center;gap:12px;margin:0!important}
+.fr-step input{flex:1;margin:0!important;font-size:16px;padding:11px 14px;border-radius:12px}
+.fr-num{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text);font-weight:700;font-size:13px}
+.fr-card{margin:18px 0 6px;padding:20px 22px;border-radius:18px;background:var(--sunk);box-shadow:0 0 0 1px var(--line)}
+.fr-head{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.fr-head strong{font-size:20px}
+.fr-ring{--p:0;width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) calc(var(--p)*1%),color-mix(in srgb,var(--text) 12%,transparent) 0);transition:background .6s;position:relative}
+.fr-ring::before{content:'';position:absolute;inset:7px;border-radius:50%;background:var(--sunk)}
+.fr-ring b{position:relative;font-size:13px}
+.fr-tasks{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.fr-tasks li{display:flex;align-items:center;gap:12px;padding:9px 6px;font-size:16px;border-radius:10px}
+.fr-tasks li.done span{text-decoration:line-through;color:var(--muted)}
+.fr-check{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid var(--accent);background:transparent;cursor:pointer;padding:0;display:grid;place-items:center;transition:background .2s,transform .2s}
+.fr-check:hover{transform:scale(1.08);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.fr-tasks li.done .fr-check{background:var(--accent)}
+.fr-tasks li.done .fr-check::after{content:'✓';color:var(--accent-ink,#fff);font-weight:800;font-size:14px}
+.fr-msg{min-height:1.4em;font-size:15px;font-weight:600;color:var(--ok,#3fb27f)}
+
+/* Loop 3 F2: Checkliste „Erste Schritte“ */
+.ordoCheck{margin:0 0 18px;padding:20px 24px;border-radius:24px;background:var(--vista-glass);backdrop-filter:var(--vista-lens);border:1px solid var(--vista-edge);box-shadow:0 10px 30px #0002;color:var(--vista-ink)}
+.ocHead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ocHead>*{margin:0!important}
+.ocHead h2{margin:0;font-size:19px;font-weight:700}
+.ocCount{font-size:13px;color:var(--vista-sub)}
+.ocBar{flex:1;min-width:120px;height:8px;border-radius:99px;background:color-mix(in srgb,var(--vista-ink) 12%,transparent);overflow:hidden}
+.ocBar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .5s}
+.ocHide{background:none;border:0;color:var(--vista-sub);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ocList{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px}
+.ocList li{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:14px}
+.ocList li.next{background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.ocList li.ok .ocTxt b{color:var(--vista-sub);text-decoration:line-through;font-weight:500}
+.ocMark{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--vista-ink) 30%,transparent);font-weight:800;font-size:13px}
+.ocList li.ok .ocMark{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+.ocList li.next .ocMark{border-color:var(--accent)}
+.ocTxt{flex:1;display:grid;gap:2px}
+.ocTxt b{font-size:15px;font-weight:600}
+.ocTxt small{font-size:13px;color:var(--vista-sub)}
+.ocDone{margin:10px 0 0;color:var(--vista-sub)}
+
+/* Loop 3 F3: Leiste wächst mit */
+html body .railGated{display:none!important}
+
+/* Loop 3 F4: KI-Assistent */
+.kw-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 6px}
+.kw-card{text-align:left;font:inherit;color:inherit;border:0;display:grid;gap:4px}
+.kw-card b{font-size:17px}
+.kw-cmd{display:flex;align-items:center;gap:12px;margin:8px 0;padding:12px 14px;border-radius:14px;background:var(--sunk);box-shadow:0 0 0 1px var(--line)}
+.kw-cmd code{flex:1;font:600 15px ui-monospace,Consolas,monospace;word-break:break-all;user-select:all}
+.kw-status{font-size:16px;font-weight:600;margin:10px 0}
+.kw-status.ok{color:var(--ok,#3fb27f)}
+.kw-order{display:block;width:100%;margin:14px 0 4px;font:inherit;font-size:15px;padding:12px 14px;border-radius:14px;resize:vertical}
+@media (max-width:700px){.kw-cards{grid-template-columns:1fr}}
+
+html body.insetup .tourcard{display:none!important}
+.kw-cmd code{background:none!important;padding:0!important;border:0!important;box-shadow:none!important}
+
+/* Loop 3 F5: leere Zustände + KI-Seite */
+.kiintro{font-size:15px;margin:0 0 6px;color:var(--vista-sub)}
+.ordoEmpty{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:8px 0 14px;padding:16px 18px;border-radius:16px;background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ordoEmpty b{font-size:15px}
+.ordoEmpty span{flex:1 1 320px;color:var(--vista-sub);font-size:14px}

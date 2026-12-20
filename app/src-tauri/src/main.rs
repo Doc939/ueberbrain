@@ -350,7 +350,7 @@ fn setup_check_in(root: &Path) -> SetupCheck {
     let l = lay(root);
     let mode = vault_mode(root);
     let src = fs::read_to_string(root.join(LAYOUT_FILE)).unwrap_or_default();
-    let mut c = vec![check("Vault gefunden", Some(true), root.display().to_string())];
+    let mut c = vec![check("Ordner gefunden", Some(true), root.display().to_string())];
     if mode == "uebernommen" {
         c.push(check("Ordo-Ordner", Some(root.join(&l.hub).is_dir()), format!("{}/ – nur hier schreibt Ordo eigene Dateien", l.hub)));
     }
@@ -733,6 +733,59 @@ struct Note {
     path: String,
     html: String,
     kind: String,
+}
+
+// ---------- Notizen bearbeiten (Vista) ----------
+
+fn mtime_ms(p: &Path) -> Result<u64, String> {
+    let t = fs::metadata(p).and_then(|m| m.modified()).map_err(|e| e.to_string())?;
+    Ok(t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0))
+}
+
+fn note_rel_ok(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let p = safe_path(root, rel)?;
+    if p.extension().map(|e| e != "md").unwrap_or(true) {
+        return Err("Nur Markdown-Dateien lassen sich bearbeiten".into());
+    }
+    if rel.split(['/', '\\']).any(|seg| seg.starts_with('.')) {
+        return Err("Versteckte Ordner sind gesperrt".into());
+    }
+    Ok(p)
+}
+
+/// Quelltext einer Notiz + Änderungszeit (für den Konfliktschutz beim Speichern).
+fn note_source_in(root: &Path, rel: &str) -> Result<(String, u64), String> {
+    let p = note_rel_ok(root, rel)?;
+    if fs::metadata(&p).map_err(|e| e.to_string())?.len() > MAX_FILE {
+        return Err("Datei zu groß zum Bearbeiten".into());
+    }
+    Ok((fs::read_to_string(&p).map_err(|e| e.to_string())?, mtime_ms(&p)?))
+}
+
+/// Speichert nur, wenn die Datei seit dem Öffnen nicht von außen geändert wurde.
+fn note_save_in(root: &Path, rel: &str, text: &str, stamp: u64) -> Result<u64, String> {
+    let p = note_rel_ok(root, rel)?;
+    if text.len() as u64 > MAX_FILE {
+        return Err("Text zu lang".into());
+    }
+    if mtime_ms(&p)? != stamp {
+        return Err("Die Datei wurde inzwischen von außen geändert. Bitte neu laden, sonst geht etwas verloren.".into());
+    }
+    write_atomic(&p, text)?;
+    mtime_ms(&p)
+}
+
+#[tauri::command(async)]
+fn note_source(rel: String) -> Result<(String, u64), String> {
+    note_source_in(&vault_root()?, &rel)
+}
+
+#[tauri::command(async)]
+fn note_save(rel: String, text: String, stamp: u64) -> Result<u64, String> {
+    let root = vault_root()?;
+    let r = note_save_in(&root, &rel, &text, stamp)?;
+    refresh_overview(&root);
+    Ok(r)
 }
 
 #[tauri::command(async)]
@@ -1418,9 +1471,10 @@ fn projects() -> Result<Vec<ProjectInfo>, String> {
         // Aufgaben: TASKS.md, sonst Checkboxen in der Hauptnotiz
         let tasks_path = tasks_file(&root, &name);
         let (mut open, mut done) = (0, 0);
+        let mut first_open: Option<String> = None; // Loop 3: ohne Roadmap ist die erste offene Aufgabe der nächste Schritt
         if let Some(src) = tasks_path.as_ref().and_then(|p| fs::read_to_string(p).ok()) {
             for t in parse_tasks(&src) {
-                if t.done { done += 1 } else { open += 1 }
+                if t.done { done += 1 } else { open += 1; if first_open.is_none() { first_open = Some(t.text.clone()) } }
             }
         }
         let key = squash(&name);
@@ -1445,6 +1499,7 @@ fn projects() -> Result<Vec<ProjectInfo>, String> {
             }
             None => (None, None, None),
         };
+        let next = next.or(first_open);
         let areas = area_list
             .iter()
             .flat_map(|a| a.items.iter().filter(|i| i.project && squash(&i.name) == key).map(move |i| (a.name.clone(), i.prio.clone())))
@@ -1818,6 +1873,25 @@ pub(crate) fn cli_command(prog: &str) -> std::process::Command {
         c.args(["-lc", "exec \"$@\"", "ueberbrain", prog]);
         c
     }
+}
+
+/// Ist das Kommandozeilen-Programm einer KI (codex, gemini, claude) im Suchpfad?
+pub(crate) fn cli_available(prog: &str) -> bool {
+    #[cfg(windows)]
+    let mut c = {
+        let mut c = std::process::Command::new("where");
+        c.arg(prog);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut c = {
+        let mut c = std::process::Command::new(login_shell());
+        c.args(["-lc", "command -v \"$1\"", "ueberbrain", prog]);
+        c
+    };
+    no_window(&mut c);
+    c.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    c.status().map(|s| s.success()).unwrap_or(false)
 }
 
 /// Prozess samt Unterprozessen beenden.
@@ -2857,6 +2931,154 @@ fn hub_save(name: String, data: String) -> Result<(), String> {
     write_atomic(&p, &data)
 }
 
+/// Vista-Aufstellung (Home oder Projekt) als eigene Datei <hub>/Vista/<Name>.json,
+/// getrennt von den Projekt-Hubs älterer Ordo-Versionen.
+fn vista_layout_path(root: &Path, scope: &str) -> Result<PathBuf, String> {
+    let file = if scope == "home" {
+        "Home".to_string()
+    } else if scope == "fokus" {
+        "Fokus".to_string()
+    } else if scope == "arten" {
+        "Projektarten".to_string()
+    } else {
+        let name = scope.strip_prefix("project:").ok_or("Unbekannter Bereich")?;
+        if !project_ok(root, name) {
+            return Err("Projekt nicht gefunden".into());
+        }
+        format!("Projekt {name}")
+    };
+    Ok(root.join(lay(root).hub).join("Vista").join(format!("{file}.json")))
+}
+
+/// Gruppenchat (E4, 20.12.2026): gemeinsamer Verlauf mehrerer KIs an einem Projekt.
+/// Datei <Hub>/Terminal/Gruppe-<Projekt>.md – Ordo hängt Nachrichten an, KIs dürfen selbst anhängen.
+/// Sonderfall "*": Dirigenten-Chat über alle Projekte (<Hub>/Terminal/Dirigent.md).
+fn group_path(root: &Path, project: &str) -> Result<PathBuf, String> {
+    if project == "*" {
+        return Ok(root.join(lay(root).hub).join("Terminal").join("Dirigent.md"));
+    }
+    if !valid_project_name(project) || !project_ok(root, project) {
+        return Err("Projekt nicht gefunden".into());
+    }
+    Ok(root.join(lay(root).hub).join("Terminal").join(format!("Gruppe-{project}.md")))
+}
+
+fn group_append_in(root: &Path, project: &str, author: &str, at: &str, text: &str) -> Result<String, String> {
+    let ok_short = |s: &str, max: usize| !s.trim().is_empty() && s.chars().count() <= max && !s.contains(['\n', '\r', '#']);
+    if !ok_short(author, 40) || !ok_short(at, 20) {
+        return Err("Ungültiger Absender".into());
+    }
+    let text = text.trim();
+    if text.is_empty() || text.len() > 20_000 {
+        return Err("Nachricht leer oder zu lang".into());
+    }
+    let p = group_path(root, project)?;
+    if let Some(d) = p.parent() {
+        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let new = !p.exists();
+    let mut f = fs::OpenOptions::new().create(true).append(true).open(&p).map_err(|e| e.to_string())?;
+    let title = if project == "*" { "Dirigent (alle Projekte)".to_string() } else { project.to_string() };
+    let head = if new { format!("# Gruppenchat {title}\n\nGemeinsamer Verlauf. Jede Nachricht beginnt mit `### Name · Uhrzeit`.\n\n") } else { String::new() };
+    // Zeilen, die wie ein Nachrichtenkopf aussehen, entschärfen – sonst zerfällt der Verlauf
+    let body = text.lines().map(|l| if l.starts_with("### ") { format!("\\{l}") } else { l.to_string() }).collect::<Vec<_>>().join("\n");
+    use std::io::Write;
+    f.write_all(format!("{head}### {author} · {at}\n\n{body}\n\n").as_bytes()).map_err(|e| e.to_string())?;
+    Ok(p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/"))
+}
+
+#[tauri::command(async)]
+fn group_append(project: String, author: String, at: String, text: String) -> Result<String, String> {
+    group_append_in(&vault_root()?, &project, &author, &at, &text)
+}
+
+/// Verlauf lesen: (Pfad relativ zum Vault, Inhalt; leer, wenn es noch keinen gibt)
+#[tauri::command(async)]
+fn group_read(project: String) -> Result<(String, String), String> {
+    let root = vault_root()?;
+    let p = group_path(&root, &project)?;
+    if fs::metadata(&p).map(|m| m.len() > MAX_FILE).unwrap_or(false) {
+        return Err("Verlauf zu groß".into());
+    }
+    Ok((p.strip_prefix(&root).unwrap_or(&p).to_string_lossy().replace('\\', "/"), fs::read_to_string(&p).unwrap_or_default()))
+}
+
+/// Letzte Änderung irgendeiner Datei im Projektordner (für „Überwachen“ auf der Startseite).
+fn project_last_change_in(root: &Path, name: &str) -> Result<Option<Recent>, String> {
+    if !project_ok(root, name) {
+        return Err("Projekt nicht gefunden".into());
+    }
+    let dir = root.join(&lay(root).projects).join(name);
+    if !dir.is_dir() {
+        return Ok(None);
+    }
+    let now = std::time::SystemTime::now();
+    let best = WalkDir::new(&dir)
+        .max_depth(6)
+        .into_iter()
+        .filter_entry(|e| e.depth() == 0 || !skipped(&e.file_name().to_string_lossy()))
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().is_file())
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path().strip_prefix(&dir).ok()?.to_string_lossy().replace('\\', "/"))))
+        .max_by(|a, b| a.0.cmp(&b.0));
+    Ok(best.map(|(t, path)| Recent { path, ago: now.duration_since(t).map(|d| d.as_secs()).unwrap_or(0) }))
+}
+
+#[tauri::command(async)]
+fn project_last_change(name: String) -> Result<Option<Recent>, String> {
+    project_last_change_in(&vault_root()?, &name)
+}
+
+#[tauri::command(async)]
+fn vista_layout_load(scope: String) -> Result<String, String> {
+    let p = vista_layout_path(&vault_root()?, &scope)?;
+    Ok(fs::read_to_string(p).unwrap_or_default())
+}
+
+/// Fokus-Liste der Startseite: höchstens 12 Einträge {name, kind}.
+fn focus_check(data: &str) -> Result<(), String> {
+    let v: serde_json::Value = serde_json::from_str(data).map_err(|_| "Fokus ist kein gültiges JSON")?;
+    let list = v.as_array().filter(|a| a.len() <= 12).ok_or("Fokus muss eine Liste mit höchstens 12 Projekten sein")?;
+    for e in list {
+        let name = e.get("name").and_then(|x| x.as_str()).unwrap_or("");
+        let kind = e.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+        if !valid_project_name(name) || !["arbeiten", "ueberwachen", "ziel"].contains(&kind) {
+            return Err("Ungültiger Fokus-Eintrag".into());
+        }
+    }
+    Ok(())
+}
+
+/// Projektarten: {"<Projekt>": {"art": "dauerhaft"|"ziel", "ziel": "…", "bis": "2027-06"}}, höchstens 500.
+fn kinds_check(data: &str) -> Result<(), String> {
+    let v: serde_json::Value = serde_json::from_str(data).map_err(|_| "Projektarten sind kein gültiges JSON")?;
+    let map = v.as_object().filter(|m| m.len() <= 500).ok_or("Projektarten müssen eine Zuordnung mit höchstens 500 Projekten sein")?;
+    for (name, e) in map {
+        let art = e.get("art").and_then(|x| x.as_str()).unwrap_or("");
+        let text_ok = |k: &str, max: usize| e.get(k).map_or(true, |x| x.as_str().is_some_and(|s| s.chars().count() <= max));
+        if !valid_project_name(name) || !["dauerhaft", "ziel"].contains(&art) || !text_ok("ziel", 300) || !text_ok("bis", 10) {
+            return Err("Ungültige Projektart".into());
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn vista_layout_save(scope: String, data: String) -> Result<(), String> {
+    let p = vista_layout_path(&vault_root()?, &scope)?;
+    if scope == "fokus" {
+        focus_check(&data)?;
+    } else if scope == "arten" {
+        kinds_check(&data)?;
+    } else {
+        hub_check(&data)?;
+    }
+    if let Some(d) = p.parent() {
+        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    write_atomic(&p, &data)
+}
+
 /// Dateiname eines Bausteins: nur Buchstaben, Ziffern, - und _, Endung .md
 fn hub_file_ok(file: &str) -> bool {
     let stem = match file.strip_suffix(".md") { Some(s) => s, None => return false };
@@ -3532,6 +3754,10 @@ fn start_run(
             return Err("Dieser Auftrag läuft schon".into());
         }
     }
+    let prog = match agent.as_str() { "Codex" => "codex", "Gemini" => "gemini", _ => "claude" };
+    if !cli_available(prog) {
+        return Err(format!("{agent} ist auf diesem Computer nicht installiert. Installiere es (Anleitung in der Einrichtung unter „KI verbinden“) oder wähle eine andere KI."));
+    }
     let logs = root.join(LOG_DIR);
     fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
     let id = std::time::SystemTime::now()
@@ -3947,6 +4173,113 @@ fn capture(text: String, date: String) -> Result<String, String> {
     Ok(refresh_overview(&root))
 }
 
+// ---------- Vista: direkt anlegen (Aufgabe, Idee, Projekt) ----------
+
+/// Aufgabendateien, in die Ordo direkt schreiben darf: die Todo-Datei oder eine .md-Datei im Projekte-Ordner.
+fn task_rel_ok(l: &Layout, rel: &str) -> bool {
+    rel == l.todo || (rel.ends_with(".md") && rel.starts_with(&format!("{}/", l.projects)) && !rel.contains(".."))
+}
+
+fn new_task_in(root: &Path, rel: &str, text: &str, date: &str) -> Result<String, String> {
+    let text = clean_one_line(text, 500)?;
+    if !task_rel_ok(&lay(root), rel) {
+        return Err("In diese Datei kann Ordo keine Aufgaben schreiben".into());
+    }
+    let p = safe_path(root, rel)?;
+    let src = fs::read_to_string(&p).map_err(|e| e.to_string())?;
+    write_atomic(&p, &insert_in_section(&src, "Aus Ordo", &format!("- [ ] {text} (von Ordo, {date})")))?;
+    Ok(refresh_overview(root))
+}
+
+#[tauri::command(async)]
+fn new_task(rel: String, text: String, date: String) -> Result<String, String> {
+    if !valid_date(&date) {
+        return Err("Ungültiges Datum".into());
+    }
+    new_task_in(&vault_root()?, &rel, &text, &date)
+}
+
+fn new_idea_in(root: &Path, text: &str, date: &str) -> Result<String, String> {
+    let text = clean_one_line(text, 500)?;
+    let rel = lay(root).ideas;
+    let p = root.join(&rel);
+    let src = fs::read_to_string(&p).unwrap_or_else(|_| "# Ideen\n".into());
+    if let Some(d) = p.parent() {
+        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    write_atomic(&p, &insert_in_section(&src, "Aus Ordo", &format!("- {text} (von Ordo, {date})")))?;
+    Ok(refresh_overview(root))
+}
+
+#[tauri::command(async)]
+fn new_idea(text: String, date: String) -> Result<String, String> {
+    if !valid_date(&date) {
+        return Err("Ungültiges Datum".into());
+    }
+    new_idea_in(&vault_root()?, &text, &date)
+}
+
+fn new_project_in(root: &Path, name: &str, date: &str) -> Result<String, String> {
+    let name = name.trim();
+    if !valid_project_name(name) {
+        return Err("Name: nur Buchstaben, Zahlen, Leerzeichen, - _ . (max. 60)".into());
+    }
+    let dir = root.join(&lay(root).projects).join(name);
+    if dir.exists() || root.join(&lay(root).projects).join(format!("{name}.md")).exists() {
+        return Err(format!("{}/{name} gibt es schon", lay(root).projects));
+    }
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    write_atomic(&dir.join("README.md"), &format!("# {name}\n\nAngelegt am {date} in Ordo.\n\n## Ziel\n\n## Status\n🟡 Gestartet.\n"))?;
+    write_atomic(&dir.join("TASKS.md"), &format!("# {name} — Aufgaben\n\n- [ ] Ziel und ersten Schritt festlegen\n"))?;
+    Ok(refresh_overview(root))
+}
+
+#[tauri::command(async)]
+fn new_project(name: String, date: String) -> Result<String, String> {
+    if !valid_date(&date) {
+        return Err("Ungültiges Datum".into());
+    }
+    new_project_in(&vault_root()?, &name, &date)
+}
+
+/// Loop 3: Welche KI-Programme sind installiert? (Checkliste, Leiste, KI-Assistent)
+#[tauri::command(async)]
+fn ki_installed() -> std::collections::BTreeMap<String, bool> {
+    [("Claude", "claude"), ("Codex", "codex"), ("Gemini", "gemini")].into_iter().map(|(n, p)| (n.to_string(), cli_available(p))).collect()
+}
+
+/// Loop 3 F4: Ist npm da? (Codex und Gemini werden per npm installiert)
+#[tauri::command(async)]
+fn npm_installed() -> bool {
+    cli_available("npm")
+}
+
+/// Geführter erster Weg (Loop 3 F1): Projekt mit 1–5 eigenen Schritten anlegen, ohne „(von Ordo …)“-Zusätze.
+fn first_project_in(root: &Path, name: &str, steps: &[String], date: &str) -> Result<String, String> {
+    let steps: Vec<String> = steps.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).map(|s| clean_one_line(s, 200)).collect::<Result<_, _>>()?;
+    if steps.is_empty() || steps.len() > 5 {
+        return Err("Bitte 1 bis 5 Schritte angeben".into());
+    }
+    new_project_in(root, name, date)?;
+    let name = name.trim();
+    let rel = format!("{}/{name}/TASKS.md", lay(root).projects);
+    let mut t = format!("# {name} — Aufgaben\n\n");
+    for s in &steps {
+        t.push_str(&format!("- [ ] {s}\n"));
+    }
+    write_atomic(&root.join(&rel), &t)?;
+    refresh_overview(root);
+    Ok(rel)
+}
+
+#[tauri::command(async)]
+fn first_project(name: String, steps: Vec<String>, date: String) -> Result<String, String> {
+    if !valid_date(&date) {
+        return Err("Ungültiges Datum".into());
+    }
+    first_project_in(&vault_root()?, &name, &steps, &date)
+}
+
 // ---------- Jarvis (gemeinsame Befehle in der Zentrale) ----------
 
 #[derive(Serialize)]
@@ -4278,17 +4611,21 @@ fn main() {
     app_log("Programm gestartet");
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .manage(Runs::default())
         .invoke_handler(tauri::generate_handler![
+            first_project,
+            ki_installed,
+            npm_installed,
             vault_info, tree, open_note, resolve, search, graph, backlinks,
-            tasks, toggle_task, projects, ideas, idea_to_project,
+            tasks, toggle_task, projects, ideas, idea_to_project, new_task, new_idea, new_project,
             orders, add_order, set_order, run_order,
             setup_info, setup_vault, setup_prompts, setup_check, rules_update, personal, open_link, update_check, update_install, layout_info, home, capture,
             idea_mindmap, project_mindmap, mindmap_load, mindmap_save, mindmap_ai, mindmap_to_project,
             source_fetch, source_targets, source_analyze, source_file, source_pdf, board, board_save, roadmap, project_digest, project_report, stand_add,
             checkup, jarvis_ask, inbox, inbox_move, inbox_suggest, session_end,
             step_state, step_continue, step_done, order_answer,
-            hub_load, hub_save, hub_note, hub_prompt, hub_ai, hub_parse,
+            hub_load, hub_save, vista_layout_load, vista_layout_save, group_read, group_append, project_last_change, note_source, note_save, hub_note, hub_prompt, hub_ai, hub_parse,
             terminal::term_open, terminal::term_write, terminal::term_resize, terminal::term_close, terminal::term_handoff, terminal::term_dirs, terminal::codex_limits, terminal::gemini_usage,
             chat::chat_turn, chat::chat_cancel,
             mobil::mobil_check, mobil::mobil_url, mobil::mobil_save, mobil::mobil_open
@@ -5188,5 +5525,89 @@ Text
         assert!(rules_current(&t) && t.contains("`CHANGE-LOG.md`") && !t.contains("__LOG__") && !t.replace("\r\n", "").contains('\n'));
         assert!(rules_update_in(&dir).unwrap().contains("schon aktuell"));
         assert!(rules_current("Nach Arbeit: TASKS + CHANGE-LOG"));
+    }
+
+    #[test]
+    fn gruppenchat_anhaengen() {
+        let root = std::env::temp_dir().join(format!("ordo-gruppe-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("Projects").join("Demo")).unwrap();
+        fs::write(root.join("Projects").join("Demo").join("README.md"), "# Demo").unwrap();
+        let ok = project_ok(&root, "Demo");
+        if ok {
+            let rel = group_append_in(&root, "Demo", "Du", "12:00", "Hallo\n### Fake · 1").unwrap();
+            assert!(rel.ends_with("Terminal/Gruppe-Demo.md"));
+            group_append_in(&root, "Demo", "Claude", "12:01", "Antwort").unwrap();
+            let t = fs::read_to_string(root.join(&rel)).unwrap();
+            assert_eq!(t.matches("\n### ").count(), 2, "{t}");
+            assert!(t.contains("\\### Fake"));
+        }
+        let d = group_append_in(&root, "*", "Du", "12:02", "An alle").unwrap();
+        assert!(d.ends_with("Terminal/Dirigent.md"));
+        assert!(fs::read_to_string(root.join(&d)).unwrap().starts_with("# Gruppenchat Dirigent"));
+        assert!(group_append_in(&root, "../x", "Du", "1", "a").is_err());
+        assert!(group_append_in(&root, "Demo", "Du\n### x", "1", "a").is_err());
+        assert!(group_append_in(&root, "Demo", "Du", "1", "  ").is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn projektarten_pruefung() {
+        assert!(kinds_check(r#"{"Ordo":{"art":"dauerhaft"},"Karriere":{"art":"ziel","ziel":"Job","bis":"2027-06"}}"#).is_ok());
+        assert!(kinds_check(r#"{"Ordo":{"art":"egal"}}"#).is_err());
+        assert!(kinds_check(r#"{"../x":{"art":"ziel"}}"#).is_err());
+        assert!(kinds_check(r#"[]"#).is_err());
+        assert!(kinds_check(&format!(r#"{{"A":{{"art":"ziel","ziel":"{}"}}}}"#, "x".repeat(301))).is_err());
+    }
+
+    #[test]
+    fn cli_pruefung() {
+        assert!(!cli_available("ordo-gibt-es-nicht-xyz"));
+        #[cfg(windows)]
+        assert!(cli_available("cmd"));
+    }
+
+    #[test]
+    fn vista_neu_anlegen() {
+        let dir = std::env::temp_dir().join("ordo-vista-neu-test");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("Hub")).unwrap();
+        fs::create_dir_all(dir.join("Projects")).unwrap();
+        let dir = plain(dir.canonicalize().unwrap());
+        let l = lay(&dir);
+        fs::write(dir.join(&l.todo), "# Todo\n\n## Offen\n- [ ] alt\n").unwrap();
+        new_task_in(&dir, &l.todo, "Neu  anlegen", "2026-12-17").unwrap();
+        let t = fs::read_to_string(dir.join(&l.todo)).unwrap();
+        assert!(t.contains("## Aus Ordo") && t.contains("- [ ] Neu anlegen (von Ordo, 2026-12-17)") && t.contains("- [ ] alt"));
+        assert!(new_task_in(&dir, "Hub/INBOX.md", "x", "2026-12-17").is_err());
+        assert!(new_task_in(&dir, &l.todo, "  ", "2026-12-17").is_err());
+        new_idea_in(&dir, "Idee eins", "2026-12-17").unwrap();
+        assert!(fs::read_to_string(dir.join(&l.ideas)).unwrap().contains("- Idee eins (von Ordo, 2026-12-17)"));
+        new_project_in(&dir, "Neues Ding", "2026-12-17").unwrap();
+        let tasks = format!("{}/Neues Ding/TASKS.md", l.projects);
+        assert!(dir.join(&tasks).is_file() && dir.join(&l.projects).join("Neues Ding/README.md").is_file());
+        assert!(new_project_in(&dir, "Neues Ding", "2026-12-17").is_err());
+        assert!(new_project_in(&dir, "../raus", "2026-12-17").is_err());
+        let rel = first_project_in(&dir, "Erstes", &["Plan  machen".into(), " ".into(), "Loslegen".into()], "2026-12-17").unwrap();
+        assert_eq!(fs::read_to_string(dir.join(&rel)).unwrap(), "# Erstes — Aufgaben\n\n- [ ] Plan machen\n- [ ] Loslegen\n");
+        assert!(first_project_in(&dir, "Leer", &[" ".into()], "2026-12-17").is_err() && !dir.join(&l.projects).join("Leer").exists());
+        new_task_in(&dir, &tasks, "Erster Schritt", "2026-12-17").unwrap();
+        assert!(fs::read_to_string(dir.join(&tasks)).unwrap().contains("- [ ] Erster Schritt"));
+        assert!(vista_layout_path(&dir, "home").unwrap().ends_with("Vista/Home.json"));
+        assert!(vista_layout_path(&dir, "project:Neues Ding").unwrap().ends_with("Vista/Projekt Neues Ding.json"));
+        assert!(vista_layout_path(&dir, "project:../raus").is_err() && vista_layout_path(&dir, "irgendwas").is_err());
+        assert!(vista_layout_path(&dir, "fokus").unwrap().ends_with("Vista/Fokus.json"));
+        assert!(focus_check(r#"[{"name":"Ordo","kind":"ziel"}]"#).is_ok());
+        assert!(focus_check(r#"[{"name":"../x","kind":"ziel"}]"#).is_err() && focus_check(r#"[{"name":"Ordo","kind":"x"}]"#).is_err() && focus_check("{}").is_err());
+        let a = project_last_change_in(&dir, "Neues Ding").unwrap().unwrap();
+        assert!(a.path.ends_with(".md") && a.ago < 120);
+        assert!(project_last_change_in(&dir, "../raus").is_err() && project_last_change_in(&dir, "Gibt es nicht").is_err());
+        let (src, st) = note_source_in(&dir, &tasks).unwrap();
+        assert!(src.contains("Erster Schritt"));
+        let st2 = note_save_in(&dir, &tasks, "# Neu\n", st).unwrap();
+        assert_eq!(fs::read_to_string(dir.join(&tasks)).unwrap(), "# Neu\n");
+        assert!(note_save_in(&dir, &tasks, "x", st2 + 1).is_err());
+        assert!(note_source_in(&dir, "../x.md").is_err() && note_source_in(&dir, "Hub/a.txt").is_err() && note_source_in(&dir, ".git/x.md").is_err());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
