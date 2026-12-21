@@ -1151,3 +1151,12 @@ body.vistaHome #note .focusMany .fCard{min-height:0}
  .vgrid>.vslot>.vpanel.focusMany>.fGrid{flex:none;grid-auto-rows:auto}
  .vgrid>.vslot>.vpanel.focusMany .fCard{container-type:normal}
 }
+/* Start-Animation: Ablauf kommt aus startklang.js (im Takt des Klangs) */
+#splash.hold *{animation:none!important;opacity:0}
+#splash *{animation:none!important}
+#splash .sk{transform:scale(0)}
+#splash .sb{stroke-dashoffset:100}
+#splash .sp,#splash .sname{opacity:0}
+
+#splash .sp{transform-box:fill-box;transform-origin:center}
+#splash .spfill{position:fixed;inset:0;pointer-events:none}

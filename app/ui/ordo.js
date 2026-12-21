@@ -13,7 +13,8 @@
     const s = $('splash');
     if (!s) return;
     const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(() => { s.classList.add('out'); setTimeout(() => s.remove(), 450); }, quick ? 150 : 1500);
+    // Ablauf steuert startklang.js im Takt des Start-Klangs; hier nur die Sicherung, falls das ausfällt
+    setTimeout(() => { if (!s.isConnected) return; s.classList.add('out'); setTimeout(() => s.remove(), 450); }, quick ? 150 : 7000);
   })();
 
   // ---------- Inbox als Brief oben (W8) ----------
