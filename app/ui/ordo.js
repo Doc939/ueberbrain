@@ -140,6 +140,7 @@
       row('Sprache', 'Deine Notizen werden nie übersetzt.', seg([['de', 'Deutsch'], ['en', 'English']], window.UBLang?.lang || 'de', (v) => window.UBLang.set(v))),
       row('Erscheinungsbild', null, seg([['auto', 'Wie Gerät'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], window.UBHome?.getMode?.() || 'auto', (v) => window.UBHome?.setMode(v))),
       row('Aussehen', 'Hintergrund, Oberfläche und Farbpalette', (() => { const b = el('button', 'btn', 'Aussehen öffnen'); b.addEventListener('click', () => { closeSettings(); (window.VistaLook ? window.VistaLook.open() : window.UBHome?.design()); }); return b; })()),
+      row('Start-Klang', 'Spielt beim Öffnen von Ordo. Die Datei bleibt nur auf diesem Gerät.', window.OrdoSound ? window.OrdoSound.settingsControl() : el('span', 'muted small', '–')),
     ));
 
     const affHint = personal?.aff_file ? 'Datei: ' + personal.aff_file : 'Noch keine Datei – unten unter Prompts „Affirmationen & Ziele“ kopieren.';

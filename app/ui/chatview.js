@@ -7,17 +7,20 @@
   const MODERN = ['Claude', 'Codex', 'Gemini'];
   const LONG_CONTEXT = 120000; // ab hier „lang – frisch starten?“
   const KEY = (n) => 'ub.chat.' + n;
+  // W18: Projekt-Sitzungen (z. B. „Claude · Pierre“) haben eigene Chats: p.key speichert, p.ki ist die CLI
+  const kid = (p) => p.key || p.name;
+  const ki = (p) => p.ki || p.name;
 
   function load(p) {
     if (p.chat) return p.chat;
     let c = {};
-    try { c = JSON.parse(localStorage.getItem(KEY(p.name)) || '{}'); } catch (_) {}
+    try { c = JSON.parse(localStorage.getItem(KEY(kid(p))) || '{}'); } catch (_) {}
     p.chat = { session: c.session || null, dir: c.dir || '', dirLabel: c.dirLabel || 'Workspace', msgs: Array.isArray(c.msgs) ? c.msgs : [], allow: c.allow || [], context: c.context || 0, tot: c.tot || null, busy: false, run: null };
     return p.chat;
   }
   function save(p) {
     const c = p.chat;
-    localStorage.setItem(KEY(p.name), JSON.stringify({ session: c.session, dir: c.dir, dirLabel: c.dirLabel, msgs: c.msgs.slice(-80), allow: c.allow, context: c.context, tot: c.tot }));
+    localStorage.setItem(KEY(kid(p)), JSON.stringify({ session: c.session, dir: c.dir, dirLabel: c.dirLabel, msgs: c.msgs.slice(-80), allow: c.allow, context: c.context, tot: c.tot }));
   }
   const isLong = (p) => (p.chat?.context || 0) >= LONG_CONTEXT;
 
@@ -84,9 +87,27 @@
     const go = () => { const t = ta.value.trim(); if (!t || c.busy) return; ta.value = ''; send(p, t); };
     const btn = c.busy ? button('Abbrechen', () => cancel(p)) : button('Senden', go, 'primary');
     form.append(ta, btn);
+    dropFiles(form, ta, () => c.dir);
     box.append(list, form);
     if (atBottom) list.scrollTop = list.scrollHeight;
     else list.scrollTop = keepScroll.scrollTop;
+  }
+  // W18: Dateien in den Chat ziehen → <Ordner>/uploads/, Pfad landet in der Nachricht
+  function dropFiles(zone, ta, dir) {
+    zone.title = 'Dateien hierher ziehen: sie landen im Ordner uploads/ und der Pfad kommt in die Nachricht';
+    zone.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); zone.classList.add('chdrop'); } });
+    zone.addEventListener('dragleave', () => zone.classList.remove('chdrop'));
+    zone.addEventListener('drop', async (e) => {
+      e.preventDefault(); zone.classList.remove('chdrop');
+      for (const f of e.dataTransfer?.files || []) {
+        try {
+          const data = Array.from(new Uint8Array(await f.arrayBuffer()));
+          const path = await invoke('chat_upload', { dir: dir() || null, name: f.name, data });
+          ta.value = (ta.value ? ta.value.replace(/\s*$/, '\n') : '') + 'Datei: ' + path;
+        } catch (er) { window.UBPanels?.toast(String(er), true); }
+      }
+      ta.focus();
+    });
   }
   function button(label, fn, cls = '') { const b = el('button', 'btn small ' + cls, label); b.addEventListener('click', fn); return b; }
 
@@ -120,7 +141,7 @@
   async function send(p, text, opts = {}) {
     const c = load(p);
     if (c.busy) return;
-    c.msgs.push({ t: 'me', text });
+    c.msgs.push({ t: 'me', text, at: Date.now() });
     c.busy = true;
     p.status = 'läuft';
     save(p); render(p); p.ctx?.changed();
@@ -130,33 +151,33 @@
       if (ev.kind === 'session') c.session = ev.id;
       else if (ev.kind === 'text') {
         if (ev.delta && lastAi) lastAi.text += ev.text;
-        else { lastAi = { t: 'ai', text: ev.text }; c.msgs.push(lastAi); }
+        else { lastAi = { t: 'ai', text: ev.text, at: Date.now() }; c.msgs.push(lastAi); }
       } else if (ev.kind === 'tool') { lastAi = null; c.msgs.push({ t: 'tool', id: ev.id, name: ev.name, detail: ev.detail }); }
       else if (ev.kind === 'result') c.msgs.push({ t: 'result', id: ev.id, ok: ev.ok, output: ev.output });
       else if (ev.kind === 'denied') { lastAi = null; c.msgs.push({ t: 'denied', tool: ev.tool, detail: ev.detail, rule: ev.rule }); }
       else if (ev.kind === 'usage') {
         c.context = ev.context;
-        if (p.name === 'Gemini') {
+        if (ki(p) === 'Gemini') {
           // Gemini zeigt kein Kontingent in % → Zähler „dieser Chat“ + Tageszähler (Leiste: terminal.js)
           const t = c.tot || (c.tot = { n: 0, i: 0, o: 0 });
           t.n++; t.i += ev.context || 0; t.o += ev.output || 0;
           p.ctx?.gemini?.(t, { i: ev.context || 0, o: ev.output || 0 });
         } // Claude/Codex: Kontext steht im Chat-Kopf, die Leiste zeigt nur Kontingent-Balken
       }
-      else if (ev.kind === 'limits') p.ctx?.limits(p.name, ev.items);
+      else if (ev.kind === 'limits') p.ctx?.limits(ki(p), ev.items);
       else if (ev.kind === 'error') c.msgs.push({ t: 'error', text: ev.text });
-      else if (ev.kind === 'login') { c.msgs.push({ t: 'login', text: ev.hint }); p.ctx?.login(p.name, ev.hint); }
-      else if (ev.kind === 'quota') { p.status = 'kontingent'; p.ctx?.quota(p.name); }
+      else if (ev.kind === 'login') { c.msgs.push({ t: 'login', text: ev.hint }); p.ctx?.login(ki(p), ev.hint); }
+      else if (ev.kind === 'quota') { p.status = 'kontingent'; p.ctx?.quota(ki(p)); }
       else if (ev.kind === 'done') {
         c.busy = false; c.run = null;
         if (p.status !== 'kontingent') p.status = 'bereit';
-        save(p); render(p); p.ctx?.changed(); p.ctx?.done?.(p.name);
+        save(p); render(p); p.ctx?.changed(); p.ctx?.done?.(ki(p));
         return;
       }
       render(p);
     };
     try {
-      c.run = await invoke('chat_turn', { ki: p.name, session: c.session, dir: c.dir || null, text, allow: [...new Set(c.allow.concat(opts.allow || []))], on: ch });
+      c.run = await invoke('chat_turn', { ki: ki(p), session: c.session, dir: c.dir || null, text, allow: [...new Set(c.allow.concat(opts.allow || []))], on: ch });
     } catch (e) {
       c.busy = false;
       c.msgs.push({ t: 'error', text: String(e) });
@@ -178,7 +199,7 @@
     Object.assign(c, { session: null, msgs: [], allow: [], context: 0, tot: null, busy: false, run: null });
     if (opts.dir !== undefined) { c.dir = opts.dir; c.dirLabel = opts.dirLabel || 'Workspace'; }
     save(p); render(p); p.ctx?.changed();
-    if (p.name === 'Gemini') p.ctx?.gemini?.(null); // Chat-Zähler neu, Tageszähler bleibt
+    if (ki(p) === 'Gemini') p.ctx?.gemini?.(null); // Chat-Zähler neu, Tageszähler bleibt
     if (opts.first) send(p, opts.first);
   }
 
@@ -187,5 +208,5 @@
     return m ? (m.t === 'tool' ? `[${m.name}] ${m.detail}` : m.text).replace(/\s+/g, ' ') : '';
   }
 
-  window.UBChat = { MODERN, mount, render, send, reset, cancel, load, isLong, lastText };
+  window.UBChat = { MODERN, mount, render, send, reset, cancel, load, isLong, lastText, md, dropFiles };
 })();

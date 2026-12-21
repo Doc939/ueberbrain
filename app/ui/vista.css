@@ -1087,3 +1087,38 @@ body.newui .vshelf.vside>p,body.newui .vshelf.vside>.vsub{font-size:12.5px;opaci
 html body.vistaHome #view{overflow-y:auto!important}
 body.vistaHome #note,body.vistaHome #note :is(.dashwrap,.dash,.wi,.wb),body.vistaHome #note .dash>section.w:has(.today),body.vistaHome #note .today{flex:none!important;height:auto!important}
 body.vistaHome #note .today>.vgrid{overflow:visible!important;padding-bottom:30px}
+/* W19 (Rami 21.12.): Terminal-Kopf aufgeräumt – ⋯-Menü statt Knopfreihe */
+#tdock{position:relative}
+#tdock:not(.tdmenuopen) .tdcmds{display:none!important}
+#tdock.tdmenuopen .tdcmds{display:flex!important;flex-direction:column;align-items:stretch;gap:6px;position:absolute;right:12px;top:46px;z-index:30;min-width:230px;max-width:320px;padding:10px;border-radius:14px;background:#0f2428f7;border:1px solid #ffffff26;box-shadow:0 16px 50px #0008}
+#tdock.tdmenuopen .tdcmds>*{width:100%;justify-content:flex-start;text-align:left}
+#tdock.tdmenuopen .tdcmds .spacer{display:none}
+#tdock.tdmenuopen .tdcmds .tdmode{display:flex;gap:4px}
+#tdock.tdmenuopen .tdcmds .tdmode>button{flex:1}
+#tdock .tdsize{min-width:58px}
+#tdock .tdmore{font-weight:700;letter-spacing:1px}
+#tdock .tdtab em{font-style:normal;opacity:.75;margin-left:4px}
+#tdock .tdalltab{font-weight:700}
+/* W18: Reiter „Alle“ */
+#tdock .tdall{display:flex;flex-direction:column;height:100%;min-height:0}
+#tdock .tdall[hidden]{display:none}
+#tdock .tdallbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid #ffffff1a}
+#tdock .tdallbar select,#tdock .tdallto{font:inherit;font-size:12.5px;background:#ffffff14;color:inherit;border:1px solid #ffffff2e;border-radius:10px;padding:4px 8px}
+#tdock .tdalllist{flex:1;min-height:0;overflow:auto}
+#tdock .tdallwho{display:flex;align-items:center;gap:6px;font-size:12px;margin:10px 0 2px;opacity:.85}
+#tdock .tdallwho i{width:8px;height:8px;border-radius:50%;display:inline-block}
+#tdock .tdallwho b{cursor:pointer}
+#tdock .tdallwho b:hover{text-decoration:underline}
+#tdock .tdallwho small{opacity:.6}
+#tdock .tdall .chform{display:flex;gap:6px;align-items:flex-end}
+#tdock .tdall .chform textarea{flex:1}
+#tdock .chform.chdrop,.tdchat .chform.chdrop{outline:2px dashed #a2edc5;outline-offset:2px;border-radius:12px}
+/* W17 Workflow-Knopf auf der Projektkarte */
+.fRun{background:#1f8a6c!important;color:#fff!important;border-color:transparent!important}
+.fRun:disabled{opacity:.5}
+.fEditWf{min-width:0;padding-inline:10px}
+.fState[data-state=fertig] i{background:#a2edc5}
+dialog.vwf textarea{width:min(680px,80vw);font:13px/1.5 "Cascadia Mono",Consolas,monospace;background:#ffffff12;color:inherit;border:1px solid #ffffff2e;border-radius:12px;padding:12px}
+/* W16 Start-Klang in den Einstellungen */
+.sndrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sndrow input[type=range]{width:110px;accent-color:#a2edc5}

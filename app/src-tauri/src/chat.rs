@@ -393,6 +393,31 @@ fn turn_inner(ki: String, session: Option<String>, dir: Option<String>, text: St
 }
 
 /// Laufende Runde abbrechen.
+/// W18 (Rami 21.12.): Datei in den Chat ziehen → landet in <Arbeitsordner>/uploads/, die KI bekommt den Pfad.
+#[tauri::command]
+pub fn chat_upload(dir: Option<String>, name: String, data: Vec<u8>) -> Result<String, String> {
+    if data.is_empty() || data.len() > 50 * 1024 * 1024 {
+        return Err("Datei ist leer oder größer als 50 MB".into());
+    }
+    let clean: String = name.chars().map(|c| if c.is_alphanumeric() || "._- ()".contains(c) { c } else { '_' }).collect();
+    let clean = clean.trim().trim_start_matches('.').to_string();
+    if clean.is_empty() || clean.len() > 120 {
+        return Err("Ungültiger Dateiname".into());
+    }
+    let root = crate::vault_root()?;
+    let base = crate::terminal::start_dir_pub(&root, dir.as_deref())?.join("uploads");
+    std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
+    let (stem, ext) = match clean.rfind('.') { Some(i) if i > 0 => (clean[..i].to_string(), clean[i..].to_string()), _ => (clean.clone(), String::new()) };
+    let mut path = base.join(&clean);
+    let mut n = 1;
+    while path.exists() {
+        path = base.join(format!("{stem}-{n}{ext}"));
+        n += 1;
+    }
+    std::fs::write(&path, &data).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().replace('\\', "/"))
+}
+
 #[tauri::command]
 pub fn chat_cancel(run: String) -> Result<(), String> {
     if let Some(mut c) = runs().lock().map_err(|e| e.to_string())?.remove(&run) {

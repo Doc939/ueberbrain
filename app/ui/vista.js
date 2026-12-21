@@ -169,6 +169,29 @@ const data=n=>allProjects.find(x=>x.name===n);
 const number=p=>Math.round(100*p.done/Math.max(1,p.done+p.open));
 const open=n=>{window.UBPanels.api.setProjects(allProjects);window.UBPanels.api.showProject(n)};
 const FOCUS='ordo.vista.focus';
+// W17: WORKFLOW.md anlegen/bearbeiten und starten
+const WF_TPL=n=>'# Workflow · '+n+'\n\nWas soll passieren, wenn du in Ordo auf ▶ Workflow drückst? Schreib den Ablauf in Schritten.\n\nKI: Claude\n\n## Ablauf\n1. \n\n## Ergebnis\n- Wohin kommt das Ergebnis, was soll am Ende gemeldet werden?\n\n## Regeln\n- Vor dem Löschen, Veröffentlichen oder Bezahlen immer nachfragen.\n';
+async function workflow(name,start){
+ const invoke=window.__TAURI__.core.invoke;
+ try{
+  const rel=await invoke('hub_note',{name,file:'WORKFLOW.md',tpl:WF_TPL(name)});
+  const [src,stamp]=await invoke('note_source',{rel});
+  const ki=(src.match(/^KI:\s*(Claude|Codex|Gemini)\b/im)||[])[1]||'Claude';
+  const filled=/##\s*Ablauf[\s\S]*?^\s*(\d+\.|[-*])\s*\S/m.test(src.split(/##\s*Ergebnis/)[0]);
+  if(start&&filled){await window.UBTerminal?.runIn?.(name,'Workflow für das Projekt „'+name+'“ (Ordo-Knopf ▶): Lies WORKFLOW.md in diesem Ordner und führe den Ablauf Schritt für Schritt aus. Halte dich an die Regeln dort. Wenn du etwas brauchst oder unsicher bist, frag mich und warte. Am Ende: kurzes Ergebnis in 2–3 Sätzen.',ki);return ki}
+  const d=document.createElement('dialog');d.className='vd vwf';
+  const ta=document.createElement('textarea');ta.value=src;ta.rows=16;ta.spellcheck=false;
+  const head=document.createElement('h2');head.textContent='Workflow · '+name;
+  const hint=document.createElement('p');hint.textContent=start?'Beschreib zuerst den Ablauf (unter „## Ablauf“ mindestens einen Schritt). Danach startet ▶ ihn direkt.':'Ablauf in Schritten. Mit „KI: Codex“ oder „KI: Gemini“ wählst du eine andere KI.';
+  const row=document.createElement('div');row.className='vrow';
+  const mk=(t,fn,cls)=>{const b=document.createElement('button');b.type='button';b.className='vb'+(cls?' '+cls:'');b.textContent=t;b.onclick=fn;return b};
+  const saveIt=async go=>{try{await invoke('note_save',{rel,text:ta.value,stamp});d.close();if(go)workflow(name,true)}catch(e){window.UBPanels.toast(String(e),true)}};
+  row.append(mk('Speichern',()=>saveIt(false)),mk('Speichern & starten',()=>saveIt(true),'solid'),mk('Abbrechen',()=>d.close()));
+  const inner=document.createElement('div');inner.className='vdin';inner.append(head,hint,ta,row);d.append(inner);
+  document.body.append(d);d.onclose=()=>d.remove();d.showModal();ta.focus();
+ }catch(e){window.UBPanels.toast(String(e),true)}
+ return null;
+}
 const KINDS={arbeiten:['Arbeiten','Woran du gerade arbeitest'],ueberwachen:['Überwachen','KI-Workflow beobachten'],ziel:['Ziel','Ein Ziel, das du verfolgst']};
 const squashName=s=>(s||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const ordersOf=(o,n)=>{const k=squashName(n);return{open:(o?.orders||[]).filter(x=>!x.done&&squashName(x.text).includes(k)),runs:(o?.runs||[]).filter(r=>r.status==='läuft'&&squashName(r.order).includes(k))}};
@@ -218,7 +241,20 @@ function focusCard(entry,redraw){
   invoke('project_last_change',{name:p.name}).then(r=>{last.textContent=r?'Letzte Änderung '+agoText(r.ago)+' · '+r.path.split('/').pop():'Noch keine Dateien'}).catch(()=>{last.textContent=''});
   body.append(st,last);
   const term=node('button','fGo fPlain','Terminal');term.type='button';term.onclick=()=>window.UBTerminal?.openProject?window.UBTerminal.openProject(p.name):window.UBTerminal?.toggle(true);
-  foot.append(term,go);
+  // W17 (Rami 21.12.): Workflow-Projekt – WORKFLOW.md beschreibt den Ablauf, ▶ startet ihn (nur auf Klick)
+  const run=node('button','fGo fRun','▶ Workflow');run.type='button';run.title='Workflow starten: die KI arbeitet WORKFLOW.md in diesem Projekt ab';
+  const edit=node('button','fGo fPlain fEditWf','✎');edit.type='button';edit.title='Ablauf bearbeiten (WORKFLOW.md)';edit.setAttribute('aria-label',edit.title);
+  let wfKi='Claude';
+  run.onclick=()=>workflow(p.name,true).then(k=>{if(k)wfKi=k});
+  edit.onclick=()=>workflow(p.name,false);
+  const paint=()=>{
+   if(!c.isConnected)return clearInterval(tick);
+   const w=window.UBTerminal?.state?.(p.name,wfKi);if(!w)return;
+   const v=w.busy?['laeuft','Workflow läuft …']:w.waiting?['wartet','Workflow wartet auf dich: '+w.last]:w.ran?['fertig','Workflow fertig: '+w.last]:null;
+   if(!v)return;st.dataset.state=v[0];st.lastChild.textContent=v[1];st.title='Zum Workflow-Chat';st.style.cursor='pointer';st.onclick=w.open;run.disabled=w.busy;
+  };
+  const tick=setInterval(paint,2500);setTimeout(paint,300);
+  foot.append(run,edit,term,go);
  }else if(entry.kind==='ziel'){
   const s=p.stage,own=window.OrdoKinds?.get(p.name);
   const goalEl=node('div','fGoal',own?.ziel||s?.goal||nextText||'Noch kein Ziel festgelegt');

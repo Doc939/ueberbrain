@@ -23,6 +23,7 @@
   ];
   const CUSTOM_COLORS = ['#7F77DD', '#D4537E', '#BA7517', '#639922'];
   const LABEL = { aus: 'nicht gestartet', läuft: 'läuft', beendet: 'beendet', kontingent: 'Kontingent leer' };
+  let allOn = false, allEl = null, allSig = '', allTarget = '', allFilter = '';
   let profiles = [], cur = null, dock = null, termsEl = null, sideEl = null, tabsEl = null, cmdsEl = null, formOpen = false, dirs = null;
   const usage = JSON.parse(localStorage.getItem(UKEY) || '{}'); // Name → { lines:[{line,at}], quota:at }
   // Gemini: alte Zeilen aus der /stats-Tabelle verwerfen, nur noch die Kurzzeile aus „Modern“
@@ -54,17 +55,45 @@
   const BARS = ['Claude', 'Codex'];
   for (const n of BARS) if (usage[n]) usage[n].lines = [];
 
+  // W18 (Rami 21.12.): parallele Sitzungen je Projekt („Claude · Pierre“), immer als Chat
+  const SESSKEY = 'ub.term.sessions';
+  const sessList = () => { try { return JSON.parse(localStorage.getItem(SESSKEY) || '[]').filter((x) => ['Claude', 'Codex', 'Gemini'].includes(x.ki) && x.project); } catch (_) { return []; } };
+  function ensureSession(ki, project, dir) {
+    const list = sessList();
+    if (!list.some((x) => x.ki === ki && x.project === project)) { list.push({ ki, project, dir }); localStorage.setItem(SESSKEY, JSON.stringify(list)); }
+    loadProfiles();
+    return profiles.find((p) => p.session && p.ki === ki && p.project === project);
+  }
+  function removeSession(p) {
+    if (UBC().load(p).busy) UBC().cancel(p);
+    localStorage.setItem(SESSKEY, JSON.stringify(sessList().filter((x) => !(x.ki === p.ki && x.project === p.project))));
+    localStorage.removeItem('ub.chat.' + p.key);
+    p.cel?.remove(); p.el?.remove();
+    loadProfiles();
+    if (cur === p || !profiles.includes(cur)) cur = profiles[0];
+    drawTabs(); show(cur);
+  }
   function loadProfiles() {
     let custom = [];
     try { custom = JSON.parse(localStorage.getItem(CKEY) || '[]').filter((c) => /^[\p{L}\p{N}_-]{1,40}$/u.test(c.name) && c.cmd); } catch (_) {}
     const old = new Map(profiles.map((p) => [p.name, p]));
     profiles = BASE.concat(custom.map((c, i) => ({ name: c.name, cmd: c.cmd, color: CUSTOM_COLORS[i % CUSTOM_COLORS.length], custom: true })))
-      .map((p) => old.get(p.name) ? Object.assign(old.get(p.name), { cmd: p.cmd }) : Object.assign({ status: 'aus', dir: '', dirLabel: 'Workspace', mode: modeOf(p.name) }, p));
+      .map((p) => old.get(p.name) ? Object.assign(old.get(p.name), { cmd: p.cmd }) : Object.assign({ status: 'aus', dir: '', dirLabel: 'Workspace', mode: modeOf(p.name) }, p))
+      .concat(sessList().map((x) => {
+        const b = BASE.find((q) => q.name === x.ki), name = x.ki + ' · ' + x.project;
+        return old.get(name) || { name, ki: x.ki, key: x.ki + '@' + x.project, project: x.project, color: b.color, cmd: b.cmd, status: 'aus', dir: x.dir || '', dirLabel: x.project, mode: 'modern', session: true };
+      }));
     if (!cur || !profiles.includes(cur)) cur = profiles.find((p) => p.name === localStorage.getItem(LKEY)) || profiles[0];
   }
   const UBC = () => window.UBChat;
-  const canModern = (p) => !!UBC() && UBC().MODERN.includes(p.name);
-  const modeOf = (name) => (window.UBChat?.MODERN.includes(name) && localStorage.getItem('ub.term.mode.' + name) === 'modern' ? 'modern' : 'klassisch');
+  const canModern = (p) => !!UBC() && UBC().MODERN.includes(p.ki || p.name);
+  // W19: einmalig Chat (Modern) als Standard und Verbrauch eingeklappt
+  if (!localStorage.getItem('ub.term.w19')) {
+    for (const n of ['Claude', 'Codex', 'Gemini']) localStorage.removeItem('ub.term.mode.' + n);
+    localStorage.setItem(SKEY, '0');
+    localStorage.setItem('ub.term.w19', '1');
+  }
+  const modeOf = (name) => (window.UBChat?.MODERN.includes(name) && localStorage.getItem('ub.term.mode.' + name) !== 'klassisch' ? 'modern' : 'klassisch');
   const isModern = (p) => p.mode === 'modern' && canModern(p);
   const chatCtx = {
     changed: () => { drawTabs(); drawCmds(); drawSide(); },
@@ -104,15 +133,13 @@
     res.addEventListener('pointerdown', resize);
     const head = el('div', 'tdhead');
     tabsEl = el('div', 'tdtabs');
-    const add = el('button', 'btn small', '+ KI');
-    add.title = 'Weitere KI als Reiter hinzufügen (Name + Startbefehl)';
-    add.addEventListener('click', () => { formOpen = !formOpen; drawForm(); });
-    const grp = el('button', 'btn small tdgrpbtn', 'Gruppe');
-    grp.title = 'Gruppenchat: mehrere KIs am selben Projekt';
-    grp.addEventListener('click', () => window.UBGroup?.toggle(main));
-    const close = el('button', 'btn small tdclose', '×');
-    close.title = 'Terminal-Leiste schließen (laufende Terminals laufen weiter)';
-    close.addEventListener('click', () => toggle(false));
+    // W19 (Rami 21.12.): Kopfzeile nur Reiter + Größe + ⋯ + Einklappen; alles andere im ⋯-Menü
+    const size = el('button', 'btn small tdsize', 'Halb');
+    size.title = 'Größe wechseln: Klein → Halb → Groß';
+    size.addEventListener('click', () => { const o = ['klein', 'halb', 'gross'], c = o.indexOf(dock.dataset.size); setSize(o[(c + 1) % 3]); });
+    const more = el('button', 'btn small tdmore', '⋯');
+    more.title = 'Mehr: Ansicht, Ordner, Neuer Chat, Frisch starten, + KI, Reiter entfernen';
+    more.addEventListener('click', (e) => { e.stopPropagation(); menu(!dock.classList.contains('tdmenuopen')); });
     // W4 (Rami 21.12.): Terminal schwebt unten über der App (verschiebt nichts). Höhe: Klein · Halb · Groß oder am oberen Rand ziehen; ⌄ klappt zur Leiste ein.
     const modes = el('div', 'tdmodes');
     dock.classList.remove('dm-right', 'dm-full');
@@ -125,10 +152,12 @@
     fold.title = 'Einklappen – nur die Leiste bleibt (Esc)'; fold.setAttribute('aria-label', fold.title);
     fold.addEventListener('click', () => setMin(!dock.classList.contains('dm-min')));
     head.addEventListener('dblclick', (e) => { if (!e.target.closest('button,input,select')) setMin(!dock.classList.contains('dm-min')); });
-    head.append(tabsEl, el('span', 'spacer'), grp, add, modes, fold, close);
+    head.append(tabsEl, el('span', 'spacer'), size, more, fold);
     const form = el('div', 'tdform');
     form.id = 'tdform';
     cmdsEl = el('div', 'tdcmds');
+    cmdsEl.addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('.tdmode')) setTimeout(() => menu(false), 0); });
+    document.addEventListener('mousedown', (e) => { if (dock?.classList.contains('tdmenuopen') && !cmdsEl.contains(e.target) && !e.target.closest('.tdmore')) menu(false); });
     const main = el('div', 'tdmain');
     termsEl = el('div', 'tdterms');
     sideEl = el('div', 'tdside');
@@ -147,15 +176,21 @@
     show(cur);
   }
 
+  function menu(on) { if (!dock) return; dock.classList.toggle('tdmenuopen', on); if (on) drawCmds(); }
   function drawTabs() {
     if (tabsEl) {
       tabsEl.innerHTML = '';
+      const all = el('button', 'tdtab tdalltab' + (allOn ? ' on' : ''));
+      all.append(el('span', null, 'Alle'));
+      all.title = 'Alle Chats in einem Verlauf – KIs mit @Name ansprechen';
+      all.addEventListener('click', () => showAll());
+      tabsEl.append(all);
       for (const p of profiles) {
-        const b = el('button', 'tdtab' + (p === cur ? ' on' : '') + ' st-' + p.status);
+        const b = el('button', 'tdtab' + (p === cur && !allOn ? ' on' : '') + ' st-' + p.status);
         const dot = el('i');
         dot.style.background = p.color;
-        b.append(dot, el('span', null, p.name));
-        const dl = isModern(p) ? UBC().load(p).dirLabel : p.dirLabel;
+        b.append(dot, el('span', null, p.ki || p.name));
+        const dl = p.session ? p.project : isModern(p) ? UBC().load(p).dirLabel : p.dirLabel;
         if (dl && dl !== 'Workspace') b.append(el('em', null, dl));
         b.append(el('small', null, tabLabel(p)));
         const n = profiles.indexOf(p) + 1;
@@ -265,6 +300,8 @@
   // ---------- Reiter zeigen / starten ----------
   function show(p) {
     cur = p;
+    allOn = false;
+    if (allEl) allEl.hidden = true;
     if (p) p.unread = false;
     localStorage.setItem(LKEY, p.name);
     for (const q of profiles) {
@@ -409,7 +446,7 @@
     cmdsEl.innerHTML = '';
     const p = cur;
     if (!p) return;
-    if (canModern(p)) {
+    if (canModern(p) && !p.session) {
       const sw = el('div', 'tdmode');
       for (const [m, label] of [['klassisch', 'Terminal'], ['modern', 'Chat']]) {
         const b = el('button', p.mode === m || (m === 'klassisch' && !isModern(p)) ? 'on' : '', label);
@@ -419,6 +456,7 @@
       }
       cmdsEl.append(sw);
     }
+    menuExtras(p);
     if (isModern(p)) { cmdsEl.hidden = false; modernCmds(p, ++cmdTok); return; }
     if (!p.term || p.done) { cmdsEl.hidden = !canModern(p); return; }
     cmdsEl.hidden = false;
@@ -437,6 +475,133 @@
     }
   }
 
+  // W19: feste Einträge im ⋯-Menü
+  function menuExtras(p) {
+    const add = el('button', 'btn small', '+ KI hinzufügen');
+    add.addEventListener('click', () => { formOpen = !formOpen; drawForm(); });
+    cmdsEl.append(add);
+    if (p.session || p.custom) {
+      const rm = el('button', 'btn small', 'Reiter entfernen');
+      rm.addEventListener('click', () => {
+        if (!confirm((p.session ? p.name : p.name) + ' als Reiter entfernen?')) return;
+        if (p.session) removeSession(p);
+        else { stop(p); localStorage.setItem(CKEY, JSON.stringify(JSON.parse(localStorage.getItem(CKEY) || '[]').filter((c) => c.name !== p.name))); p.el?.remove(); loadProfiles(); drawTabs(); show(profiles[0]); }
+      });
+      cmdsEl.append(rm);
+    }
+  }
+  // ---------- W18: Reiter „Alle“ – alle Chats in einem Verlauf, ansprechen mit @Name ----------
+  const squash = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const chats = () => profiles.filter((p) => canModern(p) && !p.custom);
+  const labelOf = (p) => p.session ? p.ki + ' · ' + p.project : p.name + (UBC().load(p).dirLabel && UBC().load(p).dirLabel !== 'Workspace' ? ' · ' + UBC().load(p).dirLabel : '');
+  const projOf = (p) => p.session ? p.project : (UBC().load(p).dirLabel || 'Workspace');
+  function showAll() {
+    if (!dock) { loadProfiles(); build(); }
+    allOn = true;
+    menu(false);
+    for (const q of profiles) { if (q.el) q.el.hidden = true; if (q.cel) q.cel.hidden = true; }
+    if (!allEl) buildAll();
+    allEl.hidden = false; allSig = '';
+    drawTabs(); renderAll();
+  }
+  function buildAll() {
+    allEl = el('div', 'tdall');
+    const bar = el('div', 'tdallbar'), list = el('div', 'chlist tdalllist'), form = el('div', 'chform');
+    const ta = el('textarea');
+    ta.rows = 2;
+    ta.placeholder = '@Claude-Pierre … oder @alle … (Enter = senden). Ohne @ geht es an das gewählte Ziel.';
+    const to = el('select', 'tdallto');
+    to.title = 'Ziel, wenn du niemanden mit @ ansprichst';
+    to.addEventListener('change', () => { allTarget = to.value; });
+    const go = el('button', 'btn small primary', 'Senden');
+    const send = () => { const t = ta.value.trim(); if (!t) return; if (sendAll(t) !== false) ta.value = ''; };
+    go.addEventListener('click', send);
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+    form.append(to, ta, go);
+    UBC().dropFiles(form, ta, () => { const p = targets(ta.value)[0]; return p ? UBC().load(p).dir : ''; });
+    allEl.append(bar, list, form);
+    termsEl.append(allEl);
+    setInterval(() => { if (allOn && allEl && !allEl.hidden) renderAll(); }, 1500);
+  }
+  function targets(text) {
+    const pool = chats().filter((p) => !allFilter || projOf(p) === allFilter);
+    const m = text.match(/^@(\S+)/);
+    if (m) {
+      const tok = squash(m[1]);
+      if (tok === 'alle' || tok === 'all') return pool.filter((p) => UBC().load(p).msgs.length || p.session);
+      const hit = pool.filter((p) => squash(labelOf(p)).includes(tok) || squash(p.ki || p.name) === tok || squash(projOf(p)) === tok);
+      const exact = hit.filter((p) => squash(labelOf(p)) === tok || squash((p.ki || p.name) + projOf(p)) === tok || (!p.session && squash(p.name) === tok));
+      return (exact.length ? exact : hit).slice(0, 1);
+    }
+    const t = pool.find((p) => p.name === allTarget) || pool.find((p) => UBC().load(p).msgs.length) || pool[0];
+    return t ? [t] : [];
+  }
+  function sendAll(text) {
+    const ts = targets(text);
+    if (!ts.length) { toast('Niemand gefunden – sprich z. B. @Claude an oder wähle ein Ziel', true); return false; }
+    const body = text.replace(/^@\S+\s*/, '');
+    if (!body) return false;
+    for (const p of ts) {
+      const c = UBC().load(p);
+      if (c.busy) { toast(labelOf(p) + ' arbeitet noch – kurz warten', true); continue; }
+      // Gruppenchat: was die anderen KIs im selben Projekt zuletzt gesagt haben, als Kontext mitgeben
+      const mates = chats().filter((q) => q !== p && projOf(q) === projOf(p));
+      const ctx = mates.map((q) => { const m = [...UBC().load(q).msgs].reverse().find((x) => x.t === 'ai'); return m ? '[' + labelOf(q) + ']: ' + m.text.replace(/\s+/g, ' ').slice(0, 500) : ''; }).filter(Boolean);
+      const full = ctx.length ? body + '\n\n(Gruppenchat – zuletzt von den anderen im Projekt:\n' + ctx.join('\n') + ')' : body;
+      if (!c.msgs.length && p.session && !c.dir) { c.dir = p.dir; c.dirLabel = p.project; }
+      UBC().send(p, full);
+    }
+    allSig = ''; renderAll();
+  }
+  function renderAll() {
+    if (!allEl) return;
+    const all = chats();
+    const sig = all.map((p) => { const c = UBC().load(p); return p.name + c.msgs.length + (c.busy ? 'b' : '') + (c.msgs.at(-1)?.text?.length || 0); }).join('|') + allFilter + allTarget;
+    if (sig === allSig) return;
+    allSig = sig;
+    const [bar, list, form] = allEl.children;
+    const projects = [...new Set(all.filter((p) => UBC().load(p).msgs.length || p.session).map(projOf))].sort();
+    bar.replaceChildren();
+    const fsel = el('select');
+    fsel.title = 'Nur ein Projekt zeigen = Gruppenchat für dieses Projekt';
+    for (const [v, l] of [['', 'Alle Projekte'], ...projects.map((x) => [x, x])]) { const o = el('option', null, l); o.value = v; fsel.append(o); }
+    fsel.value = allFilter;
+    fsel.addEventListener('change', () => { allFilter = fsel.value; allSig = ''; renderAll(); });
+    bar.append(fsel);
+    if (allFilter && allFilter !== 'Workspace') {
+      for (const k of ['Claude', 'Codex', 'Gemini']) {
+        if (all.some((p) => (p.ki || p.name) === k && projOf(p) === allFilter)) continue;
+        const b = el('button', 'btn small', '+ ' + k);
+        b.title = k + ' in den Gruppenchat für ' + allFilter + ' holen';
+        b.addEventListener('click', async () => { const d = (await getDirs()).find((x) => x.project && x.label === allFilter); ensureSession(k, allFilter, d?.path || ''); drawTabs(); allSig = ''; renderAll(); });
+        bar.append(b);
+      }
+    }
+    bar.append(el('span', 'muted small', 'Mit @Name ansprechen · @alle an alle · Dateien ins Feld ziehen'));
+    const pool = all.filter((p) => !allFilter || projOf(p) === allFilter);
+    const to = form.querySelector('select');
+    to.replaceChildren(...pool.map((p) => { const o = el('option', null, '→ ' + labelOf(p)); o.value = p.name; return o; }));
+    if (pool.some((p) => p.name === allTarget)) to.value = allTarget; else if (pool[0]) { to.value = pool[0].name; allTarget = pool[0].name; }
+    const items = [];
+    for (const p of pool) for (const m of UBC().load(p).msgs) if ((m.t === 'me' || m.t === 'ai') && m.at) items.push({ p, m });
+    items.sort((a, b) => a.m.at - b.m.at);
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    list.replaceChildren();
+    if (!items.length) list.append(el('div', 'chempty', 'Noch nichts im gemeinsamen Verlauf. Schreib z. B. „@Claude Wie ist der Stand?“'));
+    for (const { p, m } of items.slice(-150)) {
+      const who = el('div', 'tdallwho');
+      const dot = el('i'); dot.style.background = p.color;
+      const name = el('b', null, m.t === 'me' ? 'Du → ' + labelOf(p) : labelOf(p));
+      name.title = 'Zum Chat ' + labelOf(p); name.addEventListener('click', () => show(p));
+      who.append(dot, name, el('small', null, new Date(m.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })));
+      const box = el('div', m.t === 'me' ? 'chme' : 'chai');
+      if (m.t === 'me') box.textContent = m.text.replace(/\n\n\(Gruppenchat – [\s\S]*$/, ''); else box.innerHTML = UBC().md(m.text);
+      list.append(who, box);
+    }
+    for (const p of pool.filter((x) => UBC().load(x).busy)) { const b = el('div', 'chbusy'); b.append(el('i'), el('i'), el('i'), el('span', null, labelOf(p) + ' arbeitet …')); list.append(b); }
+    if (atBottom || !list.dataset.seen) list.scrollTop = list.scrollHeight;
+    list.dataset.seen = '1';
+  }
   let cmdTok = 0;
   async function modernCmds(p, tok) {
     const c = UBC().load(p);
@@ -580,7 +745,7 @@
     tg.addEventListener('click', () => { localStorage.setItem(SKEY, open ? '0' : '1'); drawStatus(); });
     row.append(tg);
     const list = profiles.length ? profiles : BASE;
-    for (const p of list.filter((x) => x.name !== 'Shell')) {
+    for (const p of list.filter((x) => x.name !== 'Shell' && !x.session)) {
       const u = usage[p.name] || { lines: [] };
       const chip = el('span', 'tschip' + (p.status === 'kontingent' || (u.quota && Date.now() - u.quota < 5 * 3600e3) ? ' warn' : ''));
       const dot = el('i');
@@ -704,6 +869,7 @@
     dock.style.setProperty('--th', Math.round(clampH(h)) + 'px');
     dock.dataset.size = SIZES[m] ? m : 'frei';
     dock.querySelectorAll('.tdmodes button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+    const sz = dock.querySelector('.tdsize'); if (sz) sz.textContent = { klein: 'Klein', halb: 'Halb', gross: 'Groß' }[m] || 'Frei';
     localStorage.setItem(SZKEY, String(m));
     if (!quiet) setMin(false);
     requestAnimationFrame(() => fitCur());
@@ -783,6 +949,25 @@
     p.dir = d.path; p.dirLabel = d.label; show(p);
     await start(p, msg);
   }
+  // W17: Workflow im Projekt starten – immer in der eigenen Projekt-Sitzung, neuer Chat je Lauf
+  async function runIn(project, msg, kiName = 'Claude') {
+    toggle(true);
+    const d = (await getDirs()).find((x) => x.project && x.label === project);
+    if (!d) { toast('Projektordner nicht gefunden: ' + project, true); return null; }
+    const sx = ensureSession(kiName, project, d.path);
+    drawTabs(); show(sx);
+    if (UBC().load(sx).busy) { toast(project + ': läuft schon'); return sx; }
+    UBC().reset(sx, { dir: d.path, dirLabel: project, first: msg });
+    return sx;
+  }
+  function state(project, kiName = 'Claude') {
+    if (!profiles.length) loadProfiles();
+    const sx = profiles.find((q) => q.session && q.ki === kiName && q.project === project);
+    if (!sx) return null;
+    const c = UBC().load(sx), last = [...c.msgs].reverse().find((m) => m.t === 'ai');
+    const asks = last && /\?\s*$/.test(last.text.trim());
+    return { busy: c.busy, ran: c.msgs.length > 0, waiting: !c.busy && asks, last: last ? last.text.replace(/\s+/g, ' ').slice(0, 160) : '', open: () => { toggle(true); show(sx); } };
+  }
   async function openProject(name, kiName) {
     toggle(true);
     const p = profiles.find((x) => x.name === (kiName || localStorage.getItem(LKEY))) || profiles[0];
@@ -793,10 +978,13 @@
       : `Wir arbeiten am Projekt ${name}. Lies zuerst TASKS.md und STAND.md (falls vorhanden) und sag mir kurz den Stand.`;
     if (isModern(p)) {
       const c = UBC().load(p);
-      show(p);
-      if (c.dir === d.path && c.msgs.length) return;
-      if (c.msgs.length && !confirm(`Der Chat mit ${p.name} läuft in „${c.dirLabel}“. Neuen Chat im Projekt „${name}“ beginnen?`)) return;
-      UBC().reset(p, { dir: d.path, dirLabel: name, first });
+      const own = profiles.find((q) => q.session && q.ki === p.name && q.project === name);
+      if (own) { show(own); if (!UBC().load(own).msgs.length) UBC().reset(own, { dir: d.path, dirLabel: name, first }); return; }
+      if (!c.msgs.length || c.dir === d.path) { show(p); if (!(c.dir === d.path && c.msgs.length)) UBC().reset(p, { dir: d.path, dirLabel: name, first }); return; }
+      // W18: Die KI arbeitet schon an etwas anderem → eigene, parallele Sitzung für dieses Projekt
+      const sx = ensureSession(p.name, name, d.path);
+      drawTabs(); show(sx);
+      UBC().reset(sx, { dir: d.path, dirLabel: name, first });
       return;
     }
     if (p.term && !p.done) {
@@ -863,5 +1051,5 @@
     startIn: (project, name) => openProject(project, name),
     show: (name) => { const p = profiles.find((x) => x.name === name); if (p) { toggle(true); show(p); } },
   };
-  window.UBTerminal = { group: groupApi, drawStatus, usage: usageApi, toggle, openProject, askVault, embed, unembed, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
+  window.UBTerminal = { group: groupApi, drawStatus, usage: usageApi, toggle, openProject, askVault, runIn, state, showAll, embed, unembed, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
 })();

@@ -3223,6 +3223,43 @@ fn hub_file_ok(file: &str) -> bool {
     !stem.is_empty() && stem.chars().count() <= 60 && stem.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_')
 }
 
+/// W16 (Rami 21.12.): Start-Klang – eigene Audiodatei nur im App-Datenordner (nie im Vault/Repo).
+const SOUND_EXT: [&str; 4] = ["mp3", "wav", "ogg", "m4a"];
+fn sound_file() -> Option<PathBuf> {
+    let d = app_dir()?;
+    SOUND_EXT.iter().map(|e| d.join(format!("startklang.{e}"))).find(|p| p.is_file())
+}
+#[tauri::command(async)]
+fn sound_get() -> Result<Option<(String, Vec<u8>)>, String> {
+    match sound_file() {
+        Some(p) => {
+            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("mp3").to_string();
+            Ok(Some((ext, fs::read(&p).map_err(|e| e.to_string())?)))
+        }
+        None => Ok(None),
+    }
+}
+#[tauri::command(async)]
+fn sound_set(ext: String, data: Vec<u8>) -> Result<(), String> {
+    let ext = ext.to_lowercase();
+    if !SOUND_EXT.contains(&ext.as_str()) || data.is_empty() || data.len() > 8 * 1024 * 1024 {
+        return Err("Nur MP3, WAV, OGG oder M4A bis 8 MB".into());
+    }
+    let d = app_dir().ok_or("Kein App-Datenordner")?;
+    fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    while let Some(old) = sound_file() {
+        fs::remove_file(old).map_err(|e| e.to_string())?;
+    }
+    fs::write(d.join(format!("startklang.{ext}")), data).map_err(|e| e.to_string())
+}
+#[tauri::command(async)]
+fn sound_clear() -> Result<(), String> {
+    while let Some(old) = sound_file() {
+        fs::remove_file(old).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Pfad der Baustein-Datei im Projektordner, wenn es sie gibt; mit `tpl` wird sie angelegt.
 #[tauri::command(async)]
 fn hub_note(name: String, file: String, tpl: Option<String>) -> Result<Option<String>, String> {
@@ -4800,7 +4837,7 @@ fn main() {
             step_state, step_continue, step_done, order_answer,
             hub_load, hub_save, vista_layout_load, vista_layout_save, group_read, group_append, project_last_change, note_source, note_save, hub_note, hub_prompt, hub_ai, hub_parse,
             terminal::term_open, terminal::term_write, terminal::term_resize, terminal::term_close, terminal::term_handoff, terminal::term_dirs, terminal::codex_limits, terminal::gemini_usage,
-            chat::chat_turn, chat::chat_cancel,
+            chat::chat_turn, chat::chat_cancel, chat::chat_upload, sound_get, sound_set, sound_clear,
             mobil::mobil_check, mobil::mobil_url, mobil::mobil_save, mobil::mobil_open
         ])
         .build(tauri::generate_context!())
