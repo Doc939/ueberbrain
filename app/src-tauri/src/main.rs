@@ -1554,9 +1554,68 @@ struct Idea {
     text: String,
     section: String,
     project: Option<String>,
+    for_project: Option<String>, // W7: Idee für ein bestehendes Projekt
+    taken: bool,                 // W7: schon als Aufgabe ins Projekt übernommen
 }
 
 const PROJECT_MARK: &str = " → Projekt [[";
+const FOR_MARK: &str = " → für [[";
+const TAKEN_MARK: &str = " → Aufgabe in [[";
+
+fn mark_name(line: &str, mark: &str) -> Option<String> {
+    let p = line.find(mark)?;
+    let rest = &line[p + mark.len()..];
+    rest.find("]]").map(|q| rest[..q].to_string())
+}
+
+/// Entfernt " → für [[X]]" bzw. " → Aufgabe in [[X]] (Datum)" aus einer Ideen-Zeile.
+fn strip_for(raw: &str) -> String {
+    let mut out = raw.to_string();
+    for mark in [FOR_MARK, TAKEN_MARK] {
+        if let Some(p) = out.find(mark) {
+            if let Some(q) = out[p + mark.len()..].find("]]") {
+                let mut end = p + mark.len() + q + 2;
+                let tail = &out[end..];
+                if tail.starts_with(" (") && tail.find(')').is_some_and(|c| c == 12) {
+                    end += 13; // " (JJJJ-MM-TT)"
+                }
+                out = format!("{}{}", &out[..p], &out[end..]);
+            }
+        }
+    }
+    out.trim_end().to_string()
+}
+
+fn idea_for_line(raw: &str, project: &str, done: bool, date: &str) -> String {
+    let base = strip_for(raw);
+    if project.is_empty() {
+        base
+    } else if done {
+        format!("{base}{TAKEN_MARK}{project}]] ({date})")
+    } else {
+        format!("{base}{FOR_MARK}{project}]]")
+    }
+}
+
+/// W7: Idee einem bestehenden Projekt zuordnen (project leer = Zuordnung lösen); done = als Aufgabe übernommen.
+#[tauri::command(async)]
+fn idea_for(line: usize, raw: String, project: String, done: bool, date: String) -> Result<String, String> {
+    let root = vault_root()?;
+    let project = project.trim().to_string();
+    if !project.is_empty() && !project_ok(&root, &project) {
+        return Err(format!("Projekt „{project}“ nicht gefunden"));
+    }
+    if done && !valid_date(&date) {
+        return Err("Ungültiges Datum".into());
+    }
+    let p = safe_path(&root, &lay(&root).ideas)?;
+    let src = fs::read_to_string(&p).map_err(|e| e.to_string())?;
+    let new_raw = idea_for_line(&raw, &project, done, &date);
+    let updated = replace_line(&src, line, &raw, &new_raw)?;
+    write_atomic(&p, &updated)?;
+    let _ = refresh_overview(&root);
+    Ok(new_raw)
+}
 
 #[tauri::command(async)]
 fn ideas() -> Result<Vec<Idea>, String> {
@@ -1577,7 +1636,9 @@ fn ideas() -> Result<Vec<Idea>, String> {
                 let rest = &line[p + PROJECT_MARK.len()..];
                 rest.find("]]").map(|q| rest[..q].to_string())
             });
-            out.push(Idea { line: i + 1, raw: line.to_string(), text: text.trim().to_string(), section: section.clone(), project });
+            let taken = line.contains(TAKEN_MARK);
+            let for_project = mark_name(line, FOR_MARK).or_else(|| mark_name(line, TAKEN_MARK));
+            out.push(Idea { line: i + 1, raw: line.to_string(), text: text.trim().to_string(), section: section.clone(), project, for_project, taken });
         }
     }
     Ok(out)
@@ -4695,7 +4756,7 @@ fn main() {
             ki_installed,
             npm_installed,
             vault_info, tree, open_note, resolve, search, graph, backlinks,
-            tasks, toggle_task, star_task, projects, ideas, idea_to_project, new_task, new_idea, new_project,
+            tasks, toggle_task, star_task, projects, ideas, idea_to_project, idea_for, new_task, new_idea, new_project,
             orders, add_order, set_order, run_order,
             setup_info, setup_vault, setup_prompts, setup_check, rules_update, personal, open_link, update_check, update_install, layout_info, home, capture,
             idea_mindmap, project_mindmap, mindmap_load, mindmap_save, mindmap_ai, mindmap_to_project,
@@ -5597,6 +5658,12 @@ Text
         assert_eq!(star_line("- [ ] Zahnarzt", true).as_deref(), Some("- [ ] Zahnarzt \u{2B50}"));
         assert_eq!(star_line("- [ ] Zahnarzt \u{2B50}", false).as_deref(), Some("- [ ] Zahnarzt"));
         assert_eq!(star_line("- [x] fertig", true), None);
+        assert_eq!(idea_for_line("- Dunkelmodus (von Ordo, 2026-12-21)", "Ordo", false, ""), "- Dunkelmodus (von Ordo, 2026-12-21) → für [[Ordo]]");
+        assert_eq!(idea_for_line("- A → für [[Ordo]]", "Knowzy", false, ""), "- A → für [[Knowzy]]");
+        assert_eq!(idea_for_line("- A → für [[Ordo]]", "Ordo", true, "2026-12-21"), "- A → Aufgabe in [[Ordo]] (2026-12-21)");
+        assert_eq!(idea_for_line("- A → Aufgabe in [[Ordo]] (2026-12-21)", "", false, ""), "- A");
+        assert_eq!(idea_for_line("- A → für [[Ordo]] #tag", "", false, ""), "- A #tag");
+        assert_eq!(mark_name("- A → für [[Ordo X]]", FOR_MARK).as_deref(), Some("Ordo X"));
         assert_eq!(goals_of("# Z\n## Ziele\n- A\n- B\n## Rest\n- C\n"), vec!["A", "B"]);
     }
 

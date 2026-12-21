@@ -41,11 +41,14 @@ const make=(t,w=6)=>({t,w,id:uid()});
 const typeOf=n=>{const t=read('type.'+n,'Projekt');return t==='Werkstatt'?'Projekt':t};
 const layouts={
  Home:[['focus',12]],
- Projekt:[['next',7],['progress',5],['weg',6],['resources',6],['stand',6],['ki',6],['dateien',6],['notepad',6]],
- Produkt:[['next',7],['progress',5],['weg',6],['resources',6],['stand',6],['ki',6],['skills',6],['commands',6],['dateien',6],['notepad',6]]
+ Projekt:[['next',7],['progress',5],['tasks',6],['resources',6],['stand',6],['dateien',6],['notepad',6]],
+ Produkt:[['next',7],['progress',5],['tasks',6],['resources',6],['stand',6],['skills',6],['commands',6],['dateien',6],['notepad',6]]
 };
-const makeLayout=type=>(layouts[type]||UBHub.PRESETS[type].map(b=>[b.t,b.w])).map(([t,w])=>make(t,w));
-const catalog={list:'Aktive Projekte',focus:'Projekte im Fokus',progress:'Fortschritt',notepad:'Notiz',resources:'Ergebnisse',skills:'Skills',commands:'Befehle',sessions:'Chats & Terminal',handover:'Übergabe',goals:'Ziele',affirm:'Affirmationen',prompts:'Prompts',schedule:'Tagesplan',links:'Webseiten',photos:'Bilder',monitor:'Ordo Mobil'};
+// W2 (Rami 21.12.): doppelte Bausteine fallen weg; „Aufgaben nach Etappen“ (weg) wird zu „Aufgaben“ (tasks)
+const DROP=new Set(['goals','affirm','handover','ki','home_focus','home_agents','home_warnings','home_pulse','home_important']);
+const tidy=list=>{const out=[];for(const i of list){const t=i.t==='weg'?'tasks':i.t;if(DROP.has(t)||(t==='tasks'&&out.some(x=>x.t==='tasks')))continue;out.push(t===i.t?i:{...i,t})}return out};
+const makeLayout=type=>tidy((layouts[type]||UBHub.PRESETS[type].map(b=>[b.t,b.w])).map(([t,w])=>make(t,w)));
+const catalog={list:'Aktive Projekte',focus:'Projekte im Fokus',progress:'Fortschritt',notepad:'Notiz',resources:'Ergebnisse',skills:'Skills',commands:'Befehle',sessions:'Chats & Terminal',prompts:'Prompts',schedule:'Tagesplan',links:'Webseiten',photos:'Bilder',monitor:'Ordo Mobil'};
 function mount({host,p,fill,list,card}){
  const home=!!list,scope=home?'home':'project:'+p.name,k='layout.'+scope;
  if(solo&&solo.scope!==scope){if(home)openProject(solo.scope.slice(8));return}
@@ -54,17 +57,18 @@ function mount({host,p,fill,list,card}){
  const names={...catalog};
  if(home){
   delete names.list;
-  for(const [t,b] of Object.entries(UBHome.types))if(!['today','greet','note','jarvis'].includes(t))names['home_'+t]=b.name;
+  for(const [t,b] of Object.entries(UBHome.types))if(!['today','greet','note','jarvis'].includes(t)&&!DROP.has('home_'+t))names['home_'+t]=b.name;
  }else{
   delete names.list;delete names.focus;
-  for(const [t,b] of Object.entries(UBHub.B))if(t!=='datei')names[t]=b.name;
+  for(const [t,b] of Object.entries(UBHub.B))if(t!=='datei'&&t!=='weg'&&!DROP.has(t))names[t]=b.name;
  }
  const source=()=>home?projects.find(x=>x.name===current)||projects[0]:p;
  const preset=()=>home?'Home':typeOf(p.name);
- let items=(read(k,null)??makeLayout(preset())).filter(i=>i.t!=='home_jarvis'&&!(home&&i.t==='list')),editing=false,stack=[]; // R12: „Aktive Projekte“ nicht mehr auf Start
- if(!read(k,null))save(k,items);
+ const raw=read(k,null)??makeLayout(preset());
+ let items=tidy(raw.filter(i=>i.t!=='home_jarvis'&&!(home&&i.t==='list'))),editing=false,stack=[]; // R12: „Aktive Projekte“ nicht mehr auf Start
  // Jede Änderung zusätzlich als Datei im Vault (<Hub>/Vista/…json), damit sie Neuinstallation und andere Geräte übersteht.
  const store=()=>{save(k,items);call("vista_layout_save",{scope,data:JSON.stringify(items)}).catch(e=>toast("Anordnung nicht im Vault gespeichert: "+e,true))};
+ if(!read(k,null))save(k,items);else if(JSON.stringify(items)!==JSON.stringify(raw))store(); // W2: gestrichene Kacheln still entfernen
  const grid=el('div','vgrid'),tool=el('div','vtools'),shelf=el('div','vshelf'),trash=el('div','vtrash','Hier ablegen zum Ausblenden');
  host.append(tool,shelf,grid);
  if(home)window.OrdoChecklist?.mount(host,tool); // Loop 3 F2: Erste Schritte (R16: nach Abschluss nie mehr)
@@ -222,20 +226,48 @@ const examples={
   resources:[['Webvorschau','Projects/Ordo/.local-dev/Ordo-Vista.html','HTML']]
 };
 const groupName={resources:'Ergebnis',skills:'Skill',commands:'Befehl',links:'Webseite',photos:'Bild'};
-function resources(body,t,p){
- const all=()=>read('assets',[]);
+// W1 (Rami 21.12.): Ergebnisse, Skills, Befehle, Webseiten, Bilder stehen in LINKS.md im Projektordner (für KI + andere Geräte lesbar)
+const linkHead={resources:'Ergebnisse',skills:'Skills',commands:'Befehle',links:'Webseiten',photos:'Bilder'};
+const clean1=s=>String(s||'').replace(/[\r\n]+/g,' ').replace(/\s*\|\s*/g,' / ').trim();
+async function linksLoad(name){
+ const rel=await call('hub_note',{name,file:'LINKS.md',tpl:null});
+ if(!rel)return [];
+ const [src]=await call('note_source',{rel});
+ const out=[];let kind=null;
+ for(const line of src.split('\n')){
+  const h=line.match(/^##\s+(.+?)\s*$/);if(h){kind=Object.keys(linkHead).find(k=>linkHead[k]===h[1])||null;continue}
+  const m=kind&&line.match(/^- (.+)$/);if(!m)continue;
+  const [n,value='',scope='']=m[1].split(' | ');
+  out.push({id:kind+':'+out.length,kind,name:n.trim(),value:value.trim(),scope:scope.trim(),project:name});
+ }
+ return out;
+}
+async function linksSave(name,list){
+ let text='# Links · '+name+'\n\nVon Ordo gepflegt. Format: - Bezeichnung | Pfad, URL oder Befehl | Zweck\n';
+ for(const [k,h] of Object.entries(linkHead)){const xs=list.filter(a=>a.kind===k);if(xs.length)text+='\n## '+h+'\n'+xs.map(a=>'- '+[clean1(a.name),clean1(a.value),clean1(a.scope)].join(' | ').replace(/( \| )+$/,'')).join('\n')+'\n'}
+ const rel=await call('hub_note',{name,file:'LINKS.md',tpl:'# Links · '+name+'\n'});
+ const [,stamp]=await call('note_source',{rel});
+ await call('note_save',{rel,text,stamp});
+}
+async function resources(body,t,p){
+ let all;
+ try{all=await linksLoad(p.name)}catch(e){body.append(sub(String(e)));return}
  function edit(entry){
   const {d,inner}=dialog(groupName[t]+' zuordnen'),name=field('Bezeichnung',entry?.name),value=field(t==='commands'?'Befehl':'Pfad oder URL',entry?.value),scope=field(t==='skills'?'Workspace, Projekt oder Sitzung':'Herkunft oder Zweck',entry?.scope);
   const target=pick('Projekt',projects.map(p=>p.name),entry?.project||p.name,()=>{});
-  const actions=row(btn('Speichern',()=>{
-    if(!name.value.trim())return name.focus();
-    const item={id:entry?.id||uid(),kind:entry?.kind||t,name:name.value.trim(),project:target.value,value:value.value,scope:scope.value};
-    save('assets',[item,...all().filter(a=>a.id!==entry?.id)]);d.close();active.render()
-  },'vb solid'));
-  if(entry)actions.append(btn('Zuordnung entfernen',()=>{save('assets',all().filter(a=>a.id!==entry.id));d.close();active.render()}));
-  inner.append(name,value,scope,sub('Zugeordnetes Projekt'),target,actions)
+  const hint=sub('');
+  const run=fn=>async()=>{try{await fn();d.close();active.render()}catch(e){hint.textContent=String(e)}};
+  const actions=row(btn('Speichern',run(async()=>{
+    if(!name.value.trim())throw new Error('Bitte eine Bezeichnung eingeben');
+    const item={kind:entry?.kind||t,name:name.value.trim(),value:value.value,scope:scope.value};
+    const rest=all.filter(a=>a.id!==entry?.id);
+    if(target.value===p.name)await linksSave(p.name,entry?all.map(a=>a.id===entry.id?item:a):[...all,item]);
+    else{await linksSave(target.value,[...await linksLoad(target.value),item]);if(entry)await linksSave(p.name,rest)}
+  }),'vb solid'));
+  if(entry)actions.append(btn('Zuordnung entfernen',run(()=>linksSave(p.name,all.filter(a=>a.id!==entry.id)))));
+  inner.append(name,value,scope,sub('Zugeordnetes Projekt'),target,actions,hint)
  }
- const items=all().filter(a=>a.project===p.name&&(a.kind===t||t==='resources'&&['links','photos'].includes(a.kind)));
+ const items=all.filter(a=>a.kind===t||t==='resources'&&['links','photos'].includes(a.kind));
  if(t==='skills')body.append(sub('Manuell zugeordnet.'));
  const images=[];
  if(images.length){
@@ -283,31 +315,62 @@ async function content(body,i,p,render){
  if(t==='dateien'){body.append(sub(p.path));for(const f of p.files||[])body.append(api.fileLink(f,f.split('/').pop()));return}
  if(t==='sessions'||t==='handover'){body.append(sub(p.path),btn(t==='sessions'?'Chat & Terminal öffnen':'Übergabe im Terminal',()=>chat(p.name),'vb solid'));return}
  if(t==='monitor'){body.append(btn('Ordo Mobil öffnen',()=>window.UBMobil?.open()));return}
- if(t==='notepad'&&!i.copy){await vaultNote(body,p);return}
- const key=i.copy?'notepad.'+i.id:t==='notepad'?'note.'+p.name:'memo.'+p.name+'.'+t;
+ if(t==='notepad'&&!i.copy){await vaultFile(body,p,'NOTIZEN.md','Notizen','note.'+p.name);return}
+ if(memoFiles[t]){const [file,label]=memoFiles[t];await vaultFile(body,p,file,label,'memo.'+p.name+'.'+t);return} // W1: Prompts, Tagesplan im Vault
+ const key=i.copy?'notepad.'+i.id:'memo.'+p.name+'.'+t;
  const f=field('Hier schreiben …',read(key,i.goal||''),'textarea');
  f.oninput=()=>save(key,f.value);body.append(f,sub('Automatisch gespeichert'));
 }
-/** Projekt-Notiz liegt als NOTIZEN.md im Projektordner (für dich, andere Geräte und die KI lesbar). */
-async function vaultNote(body,p){
- const old=read('note.'+p.name,'');
- const tpl='# Notizen · '+p.name+'\n\n'+(old?old+'\n':'');
+const memoFiles={prompts:['PROMPTS.md','Prompts'],schedule:['TAGESPLAN.md','Tagesplan'],goals:['NOTIZEN.md','Notizen'],affirm:['NOTIZEN.md','Notizen']};
+/** Notiz-Bausteine liegen als Datei im Projektordner (NOTIZEN.md, PROMPTS.md, TAGESPLAN.md) – für dich, andere Geräte und die KI lesbar. */
+async function vaultFile(body,p,file,label,oldKey){
+ const old=read(oldKey,'');
+ const tpl='# '+label+' · '+p.name+'\n\n'+(old?old+'\n':'');
  const f=field('Hier schreiben …','','textarea'),info=sub('Wird geladen …');
  body.append(f,info);
  let rel,stamp,head='',timer;
  try{
-  rel=await call('hub_note',{name:p.name,file:'NOTIZEN.md',tpl});
+  rel=await call('hub_note',{name:p.name,file,tpl});
   let [src,st]=await call('note_source',{rel});stamp=st;
-  // Alte Notiz aus dem App-Speicher nur löschen, wenn sie sicher in der Datei steht (sonst anhängen)
+  // Alten Text aus dem App-Speicher nur löschen, wenn er sicher in der Datei steht (sonst anhängen)
   if(old&&!src.includes(old.trim())){src=src.replace(/\n*$/,'\n\n')+old.trim()+'\n';stamp=await call('note_save',{rel,text:src,stamp})}
   const m=src.match(/^# [^\n]*\n\n?/);head=m?m[0]:'';f.value=src.slice(head.length).replace(/\n$/,'');
-  if(old)try{localStorage.removeItem('ordo.vista.note.'+p.name)}catch{}
+  if(old)try{localStorage.removeItem('ordo.vista.'+oldKey)}catch{}
   info.textContent='Gespeichert in '+rel;
  }catch(e){info.textContent=String(e);f.disabled=true;return}
  f.oninput=()=>{info.textContent='Wird gespeichert …';clearTimeout(timer);timer=setTimeout(async()=>{
-  try{stamp=await call('note_save',{rel,text:(head||'# Notizen · '+p.name+'\n\n')+f.value+'\n',stamp});info.textContent='Gespeichert in '+rel}
+  try{stamp=await call('note_save',{rel,text:(head||'# '+label+' · '+p.name+'\n\n')+f.value+'\n',stamp});info.textContent='Gespeichert in '+rel}
   catch(e){info.textContent=String(e)}
  },700)};
+}
+/** W1: einmalig alles aus dem App-Speicher in den Vault holen (Zuordnungen → LINKS.md, Textfelder → Dateien). Bleibt nur liegen, was nicht klappt. */
+async function migrateToVault(){
+ const assets=read('assets',[]);
+ if(assets.length){
+  const by={},left=[];for(const a of assets)(by[a.project]??=[]).push(a);
+  for(const [name,list] of Object.entries(by)){
+   try{
+    const cur=await linksLoad(name);
+    for(const a of list)if(groupName[a.kind]&&!cur.some(x=>x.kind===a.kind&&x.name===a.name&&x.value===(a.value||'')))cur.push({kind:a.kind,name:a.name,value:a.value||'',scope:a.scope||''});
+    await linksSave(name,cur);
+   }catch(e){console.warn('LINKS.md',name,e);left.push(...list)}
+  }
+  try{left.length?save('assets',left):localStorage.removeItem('ordo.vista.assets')}catch{}
+ }
+ for(const key of Object.keys(localStorage)){
+  if(!key.startsWith('ordo.vista.memo.'))continue;
+  const rest=key.slice(16),dot=rest.lastIndexOf('.'),name=rest.slice(0,dot),t=rest.slice(dot+1),text=String(read(key.slice(11),'')||'').trim();
+  if(!memoFiles[t])continue;
+  if(!text){localStorage.removeItem(key);continue}
+  try{
+   const [file,label]=memoFiles[t];
+   const rel=await call('hub_note',{name,file,tpl:'# '+label+' · '+name+'\n'});
+   const [src,stamp]=await call('note_source',{rel});
+   const block=(t==='goals'?'## Ziele (aus dem Baustein)\n':t==='affirm'?'## Affirmationen (aus dem Baustein)\n':'')+text;
+   if(!src.includes(text))await call('note_save',{rel,text:src.replace(/\n*$/,'\n\n')+block+'\n',stamp});
+   localStorage.removeItem(key);
+  }catch(e){console.warn('Umzug',key,e)}
+ }
 }
 async function copyText(s){
  try{await navigator.clipboard.writeText(s);toast('Kopiert')}catch{const {inner}=dialog('Text kopieren');const v=field('Text',s,'textarea');inner.append(v);v.select()}
@@ -321,7 +384,7 @@ window.Vista={
 home:(host,list,card)=>loadLayout("home").then(()=>mount({host,list,card})),
  project:(host,p,ctx,B,templates,fill)=>loadLayout("project:"+p.name).then(()=>mount({host,p,fill}))
 };
-call('projects').then(ps=>projects=ps);
+call('projects').then(ps=>{projects=ps;return migrateToVault()}).catch(e=>console.warn(e));
 const intercept=(id,fn)=>document.getElementById(id).addEventListener('click',e=>{e.stopImmediatePropagation();fn()},true);
 const shortcuts=el('div','vshortcuts');
 shortcuts.append(btn('Chats & Terminal',()=>chat()));
@@ -349,8 +412,13 @@ function decoratePage(){
  h.hidden=true;panel.prepend(header);
  if(view==='ideas'){
    const quick=el('div','vcomposer'),f=field('Was möchtest du ausprobieren?');
-   const submit=async()=>{if(!f.value.trim())return f.focus();try{await call('new_idea',{text:f.value.trim(),date:today()});api.showIdeas()}catch(e){toast(String(e),true)}};
-   f.onkeydown=e=>{if(e.key==='Enter')submit()};quick.append(f,btn('Festhalten',submit,'vb solid'));header.after(quick)
+   // W7: beim Festhalten optional gleich einem bestehenden Projekt zuordnen
+   const forP=pick('Für Projekt (optional)',[['','Neues Projekt / offen'],...projects.map(p=>p.name)],'',()=>{});forP.classList.add('vforp');forP.title='Idee gehört zu einem bestehenden Projekt (Funktion, Ergänzung)';
+   const submit=async()=>{if(!f.value.trim())return f.focus();const text=f.value.trim();try{
+    await call('new_idea',{text,date:today()});
+    if(forP.value){const hit=(await call('ideas')).filter(x=>!x.for_project&&x.text.startsWith(text)).pop();if(hit)await call('idea_for',{line:hit.line,raw:hit.raw,project:forP.value,done:false,date:today()})}
+    api.showIdeas()}catch(e){toast(String(e),true)}};
+   f.onkeydown=e=>{if(e.key==='Enter')submit()};quick.append(f,forP,btn('Festhalten',submit,'vb solid'));header.after(quick)
  }
 }
 new MutationObserver(decoratePage).observe($('#note'),{childList:true,subtree:true});

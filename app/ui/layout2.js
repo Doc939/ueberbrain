@@ -120,6 +120,9 @@
   const NAMES = { home: 'Start', graphBtn: 'Zusammenhänge', designBtn: 'Aussehen', mobilBtn: 'Handy', orders: 'KI', sideBtn: 'Vault', termBtn: 'Terminal' };
   // R22–R25 (Rami 21.12.): KI-Seite, Graph (→ Vault), Handy, Aussehen, Hell/Dunkel nicht mehr in der Leiste
   for (const s of ['.panelBtn[data-panel="orders"]', '#graphBtn', '#mobilBtn', '#designBtn', '#modeBtn', '#railMore']) rail.querySelector(s)?.classList.add('railOff');
+  // W5 (Rami 21.12.): Terminal mittig und hervorgehoben: Start · Projekte · Todos · Terminal · Ideen · Vault · Einstellungen
+  const term = rail.querySelector('#termBtn'), ideas = rail.querySelector('.panelBtn[data-panel="ideas"]');
+  if (term && ideas) { ideas.before(term); term.classList.add('railTerm'); }
   // R23: „Vault“ = Notizen + Graph auf einer Seite, Umschalter Liste | Graph im Kopf der Seitenleiste
   (function vaultToggle() {
     const head = document.querySelector('#side header'), ttl = document.querySelector('#side .sidettl');

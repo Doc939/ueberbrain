@@ -211,6 +211,16 @@
         lbody.append(d);
       }
     };
+    // W6 (Rami 21.12.): Spalte kurz groß machen (⤢); ⤡, Esc oder Klick daneben → zurück. Wird nicht gemerkt.
+    const unmax = () => { cols.classList.remove('tdmaxed'); for (const c of [left, right]) { c.classList.remove('on'); const b = c.querySelector(':scope>.tdmax'); if (b) { b.textContent = '⤢'; b.title = 'Spalte vergrößern'; } } };
+    for (const c of [left, right]) {
+      const b = el('button', 'tdmax', '⤢'); b.type = 'button'; b.title = 'Spalte vergrößern';
+      b.addEventListener('click', (e) => { e.stopPropagation(); const on = !c.classList.contains('on'); unmax(); if (on) { cols.classList.add('tdmaxed'); c.classList.add('on'); b.textContent = '⤡'; b.title = 'Zurück zu beiden Spalten (Esc)'; } });
+      c.prepend(b);
+    }
+    const ac = new AbortController();
+    document.addEventListener('keydown', (e) => { if (!w.isConnected) return ac.abort(); if (e.key === 'Escape' && cols.classList.contains('tdmaxed') && !document.querySelector('dialog[open]')) unmax(); }, { signal: ac.signal });
+    document.addEventListener('click', (e) => { if (!w.isConnected) return ac.abort(); if (cols.classList.contains('tdmaxed') && !e.target.closest('.tdcol.on,dialog,#tdock') && e.target.isConnected) unmax(); }, { signal: ac.signal });
     w.append(pills, cols);
     drawPills(); drawLeft();
     if (window.Vista) window.Vista.taskBrowser(rbody); else rbody.append(el('p', 'muted', 'Projektaufgaben stehen unter Projekte.'));
@@ -331,12 +341,13 @@
       reload: () => showProject(name),
       getDigest: async () => digest || (digest = await invoke('project_digest', { name: p.name, roadmap: p.roadmap || null, since: '2000-01-01' })),
     });
+    projectIdeas(w, p, tasksFile, () => showProject(name));
   }
 
   // ---------- Ideen (W2): Pinnwand mit Filtern nach Abschnitt, Suche, Karten | Liste ----------
   let ideaFilter = 'Alle', ideaQuery = '';
   function ideaParts(idea) {
-    let raw = idea.text.replace(/ → Projekt \[\[[^\]]+\]\] \(\d{4}-\d{2}-\d{2}\)$/, '').replace(/ · \[\[Hub\/Mindmaps\/[^\]]+\]\]/, '');
+    let raw = idea.text.replace(/ → (?:für|Aufgabe in) \[\[[^\]]+\]\](?: \(\d{4}-\d{2}-\d{2}\))?/, '').replace(/ → Projekt \[\[[^\]]+\]\] \(\d{4}-\d{2}-\d{2}\)$/, '').replace(/ · \[\[Hub\/Mindmaps\/[^\]]+\]\]/, '');
     const src = raw.match(/\(von ([^,)]+)(?:,\s*(\d{1,2})\.(\d{1,2})\.(\d{4})?)?[^)]*\)\s*$/);
     raw = raw.replace(/\s*\(von [^)]*\)\s*$/, '');
     const tags = [...raw.matchAll(/(^|\s)#([\p{L}\d-]+)/gu)].map((m) => m[2]);
@@ -384,7 +395,17 @@
       b.addEventListener('click', () => { localStorage.setItem('ub.ideas.order', k); showIdeas(); });
       seg.append(b);
     }
-    bar.append(seg, el('span', 'muted', String(items.length) + ' Ideen'));
+    // W7 (Rami 21.12.): Ideen für bestehende Projekte getrennt von Ideen für neue Projekte
+    const kind = localStorage.getItem('ub.ideas.kind') || 'neu';
+    const kseg = el('div', 'iseg');
+    const nFor = items.filter((x) => x.idea.for_project).length;
+    for (const [k, t] of [['neu', 'Neue Projekte'], ['fuer', 'Für Projekte']]) {
+      const b = el('button', kind === k ? 'on' : '', t + ' ');
+      b.append(el('b', null, String(k === 'fuer' ? nFor : items.length - nFor)));
+      b.addEventListener('click', () => { localStorage.setItem('ub.ideas.kind', k); showIdeas(); });
+      kseg.append(b);
+    }
+    bar.append(kseg, seg);
     const q = el('input', 'isearch');
     q.type = 'search';
     q.placeholder = 'Ideen durchsuchen …';
@@ -397,10 +418,10 @@
       grid.innerHTML = '';
       const ql = ideaQuery.toLowerCase();
       const age = (x) => x.when || 0; // ohne Datum: Reihenfolge in der Datei (weiter unten = neuer)
-      const shown = items.filter((x) => !ql || x.full.toLowerCase().includes(ql))
-        .sort((a, b) => a.isProj - b.isProj || (order === 'neu' ? age(b) - age(a) || b.i - a.i : age(a) - age(b) || a.i - b.i));
+      const shown = items.filter((x) => (kind === 'fuer') === !!x.idea.for_project && (!ql || x.full.toLowerCase().includes(ql) || (x.idea.for_project || '').toLowerCase().includes(ql)))
+        .sort((a, b) => a.idea.taken - b.idea.taken || a.isProj - b.isProj || (order === 'neu' ? age(b) - age(a) || b.i - a.i : age(a) - age(b) || a.i - b.i));
       if (!shown.length) {
-        grid.append(el('p', 'muted iempty', items.length ? 'Keine Idee passt zum Filter.' : 'Noch keine Ideen. Schreib oben ins Suchfeld „Merk dir: …“ und sortier es aus der Inbox hierher – oder trag sie direkt in die Ideen-Datei ein.'));
+        grid.append(el('p', 'muted iempty', kind === 'fuer' && !ql ? 'Noch keine Idee einem Projekt zugeordnet. Bei einer Idee auf „→ Projekt“ klicken.' : items.length ? 'Keine Idee passt zum Filter.' : 'Noch keine Ideen. Schreib oben ins Suchfeld „Merk dir: …“ und sortier es aus der Inbox hierher – oder trag sie direkt in die Ideen-Datei ein.'));
         return;
       }
       for (const x of shown) { const c = ideaCard(x); if (x.idea.section) c.append(el('span', 'isecmark', x.idea.section)); grid.append(c); }
@@ -416,6 +437,7 @@
     const body = el('div', 'icbody', x.body);
     const meta = el('div', 'icmeta');
     if (x.isProj) meta.append(el('span', 'ictag proj', 'Projekt'));
+    if (idea.for_project) meta.append(el('span', 'ictag forp' + (idea.taken ? ' taken' : ''), (idea.taken ? '✓ Aufgabe in ' : '→ ') + idea.for_project));
     if (x.fresh) meta.append(el('span', 'ictag new', 'neu'));
     for (const t of x.tags) meta.append(el('span', 'ictag', '#' + t));
     if (x.who || x.date) meta.append(el('span', 'icsrc', [x.who, x.date].filter(Boolean).join(' · ')));
@@ -435,14 +457,78 @@
       o.addEventListener('click', (e) => e.stopPropagation());
       acts.append(o);
     } else if (!x.isProj) {
-      const pb = el('button', 'btn small primary', 'Projekt machen');
-      pb.addEventListener('click', (e) => { e.stopPropagation(); c.classList.add('open'); askName(idea, acts); });
-      acts.append(pb);
+      if (!idea.for_project) {
+        const pb = el('button', 'btn small primary', 'Projekt machen');
+        pb.addEventListener('click', (e) => { e.stopPropagation(); c.classList.add('open'); askName(idea, acts); });
+        acts.append(pb);
+      }
+      if (!idea.taken) {
+        const fb = el('button', 'btn small', idea.for_project ? 'Projekt ändern' : '→ Projekt');
+        fb.title = 'Idee einem bestehenden Projekt zuordnen (Funktion oder Ergänzung)';
+        fb.addEventListener('click', (e) => { e.stopPropagation(); c.classList.add('open'); pickFor(idea, acts); });
+        acts.append(fb);
+      }
     }
     c.append(h, body, meta, acts);
     c.title = 'Klick: ganze Idee zeigen';
     c.addEventListener('click', (e) => { if (!e.target.closest('input,button,a')) c.classList.toggle('open'); });
     return c;
+  }
+
+  // W7: Idee einem bestehenden Projekt zuordnen (oder Zuordnung lösen)
+  async function pickFor(idea, row) {
+    row.innerHTML = '';
+    const sel = el('select', 'vf');
+    sel.add(new Option('Projekt wählen …', ''));
+    let ps = [];
+    try { ps = await invoke('projects'); } catch (e) { toast(String(e), true); }
+    for (const p of ps) sel.add(new Option(p.name, p.name));
+    sel.value = idea.for_project || '';
+    const ok = el('button', 'btn small primary', 'Zuordnen');
+    const cancel = el('button', 'btn small', 'Abbrechen');
+    row.append(sel, ok);
+    if (idea.for_project) {
+      const rm = el('button', 'btn small', 'Zuordnung lösen');
+      rm.addEventListener('click', async (e) => { e.stopPropagation(); try { await invoke('idea_for', { line: idea.line, raw: idea.raw, project: '', done: false, date: today() }); showIdeas(); } catch (err) { toast(String(err), true); } });
+      row.append(rm);
+    }
+    row.append(cancel);
+    cancel.addEventListener('click', (e) => { e.stopPropagation(); showIdeas(); });
+    ok.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!sel.value) return sel.focus();
+      try { await invoke('idea_for', { line: idea.line, raw: idea.raw, project: sel.value, done: false, date: today() }); toast('Idee gehört jetzt zu ' + sel.value); showIdeas(); } catch (err) { toast(String(err), true); }
+    });
+    sel.focus();
+  }
+
+  // W7: Im Projekt erscheinen seine Ideen mit „Als Aufgabe übernehmen“ (→ TASKS.md, Idee gilt dann als erledigt)
+  async function projectIdeas(w, p, tasksFile, reload) {
+    let list;
+    try { list = (await invoke('ideas')).filter((i) => i.for_project === p.name && !i.taken); } catch { return; }
+    if (!list.length || !w.isConnected) return;
+    const box = el('section', 'pideas');
+    box.append(el('h3', null, 'Ideen für ' + p.name + ' (' + list.length + ')'));
+    for (const idea of list) {
+      const x = ideaParts(idea);
+      const r = el('div', 'pidea');
+      const tx = el('div', 'pideatx'); tx.append(el('b', null, x.title)); if (x.body) tx.append(el('span', 'muted', ' – ' + x.body));
+      const take = el('button', 'btn small primary', 'Als Aufgabe übernehmen');
+      take.addEventListener('click', async () => {
+        take.disabled = true;
+        try {
+          let rel = tasksFile;
+          if (!p.tasks) rel = await invoke('hub_note', { name: p.name, file: 'TASKS.md', tpl: '# ' + p.name + ' — Aufgaben\n' });
+          await invoke('new_task', { rel, text: x.full.slice(0, 480), date: today() });
+          await invoke('idea_for', { line: idea.line, raw: idea.raw, project: p.name, done: true, date: today() });
+          toast('Als Aufgabe übernommen');
+          reload();
+        } catch (e) { take.disabled = false; toast(String(e), true); }
+      });
+      r.append(tx, take);
+      box.append(r);
+    }
+    w.append(box);
   }
 
   function askName(idea, row) {

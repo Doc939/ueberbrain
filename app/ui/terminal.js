@@ -113,21 +113,19 @@
     const close = el('button', 'btn small tdclose', '×');
     close.title = 'Terminal-Leiste schließen (laufende Terminals laufen weiter)';
     close.addEventListener('click', () => toggle(false));
-    // R21 (Rami 21.12.): Terminal schwebt über der Seite und dockt rechts oder unten an; „Groß“ = eigene Seite
-    const MKEY = 'ub.term.mode';
+    // W4 (Rami 21.12.): Terminal schwebt unten über der App (verschiebt nichts). Höhe: Klein · Halb · Groß oder am oberen Rand ziehen; ⌄ klappt zur Leiste ein.
     const modes = el('div', 'tdmodes');
-    const setMode = (m) => {
-      dock.classList.remove('dm-right', 'dm-bottom', 'dm-full'); dock.classList.add('dm-' + m);
-      localStorage.setItem(MKEY, m);
-      modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-      requestAnimationFrame(() => fitCur());
-    };
-    for (const [m, label, tip] of [['right', '▕', 'Rechts andocken'], ['bottom', '▁', 'Unten andocken'], ['full', '⛶', 'Groß – eigene Seite']]) {
+    dock.classList.remove('dm-right', 'dm-full');
+    dock.classList.add('dm-bottom');
+    for (const [m, label, tip] of [['klein', 'Klein', 'Klein (ein Drittel)'], ['halb', 'Halb', 'Halbe Höhe'], ['gross', 'Groß', 'Fast ganze Höhe']]) {
       const b = el('button', 'btn small', label); b.dataset.m = m; b.title = tip; b.setAttribute('aria-label', tip);
-      b.addEventListener('click', () => setMode(m)); modes.append(b);
+      b.addEventListener('click', () => setSize(m)); modes.append(b);
     }
-    head.append(tabsEl, el('span', 'spacer'), grp, add, modes, close);
-    setTimeout(() => setMode(localStorage.getItem(MKEY) || 'right'));
+    const fold = el('button', 'btn small tdfold', '▾');
+    fold.title = 'Einklappen – nur die Leiste bleibt (Esc)'; fold.setAttribute('aria-label', fold.title);
+    fold.addEventListener('click', () => setMin(!dock.classList.contains('dm-min')));
+    head.addEventListener('dblclick', (e) => { if (!e.target.closest('button,input,select')) setMin(!dock.classList.contains('dm-min')); });
+    head.append(tabsEl, el('span', 'spacer'), grp, add, modes, fold, close);
     const form = el('div', 'tdform');
     form.id = 'tdform';
     cmdsEl = el('div', 'tdcmds');
@@ -136,6 +134,8 @@
     sideEl = el('div', 'tdside');
     main.append(termsEl, sideEl);
     dock.append(res, head, form, cmdsEl, main);
+    setSize(localStorage.getItem(SZKEY) || 'halb', true);
+    setMin(localStorage.getItem(MINKEY) === '1', true);
     // Strg-Kürzel der App nicht auslösen, solange man im Terminal tippt
     dock.addEventListener('keydown', (e) => {
       if (isToggleKey(e)) return;
@@ -694,15 +694,39 @@
   }
 
   // ---------- Höhe + Ein/Aus ----------
+  const SZKEY = 'ub.term.size', MINKEY = 'ub.term.min';
+  const SIZES = { klein: () => innerHeight * 0.32, halb: () => innerHeight * 0.5, gross: () => innerHeight - 112 };
+  const clampH = (h) => Math.max(180, Math.min(innerHeight - 112, h));
+  // Größe: 'klein' | 'halb' | 'gross' oder Pixel (frei gezogen); wird gemerkt
+  function setSize(m, quiet) {
+    if (!dock) return;
+    const h = SIZES[m] ? SIZES[m]() : +m || SIZES.halb();
+    dock.style.setProperty('--th', Math.round(clampH(h)) + 'px');
+    dock.dataset.size = SIZES[m] ? m : 'frei';
+    dock.querySelectorAll('.tdmodes button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+    localStorage.setItem(SZKEY, String(m));
+    if (!quiet) setMin(false);
+    requestAnimationFrame(() => fitCur());
+  }
+  function setMin(on, quiet) {
+    if (!dock) return;
+    dock.classList.toggle('dm-min', on);
+    localStorage.setItem(MINKEY, on ? '1' : '0');
+    const f = dock.querySelector('.tdfold');
+    if (f) { f.textContent = on ? '▴' : '▾'; f.title = on ? 'Wieder aufklappen' : 'Einklappen – nur die Leiste bleibt (Esc)'; }
+    if (!on && !quiet) requestAnimationFrame(() => { fitCur(); cur?.term?.focus(); });
+  }
+  window.addEventListener('resize', () => { if (dock && !dock.classList.contains('embedded')) setSize(localStorage.getItem(SZKEY) || 'halb', true); });
   function resize(e) {
     e.preventDefault();
-    const startX = e.clientX, startW = dock.offsetWidth;
-    const move = (ev) => { dock.style.width = Math.max(340, Math.min(window.innerWidth * 0.7, startW + startX - ev.clientX)) + 'px'; };
+    const startY = e.clientY, startH = dock.offsetHeight;
+    document.body.classList.add('tdragging');
+    const move = (ev) => { dock.style.setProperty('--th', clampH(startH + startY - ev.clientY) + 'px'); if (dock.classList.contains('dm-min')) setMin(false, true); };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      localStorage.setItem(HKEY, String(dock.offsetWidth));
-      fitCur();
+      document.body.classList.remove('tdragging');
+      setSize(Math.round(dock.offsetHeight), true);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -778,6 +802,12 @@
 
   const isToggleKey = (e) => (e.ctrlKey || e.metaKey) && (e.key === '`' || e.key === 'ö' || e.key === 'Ö' || e.code === 'Backquote');
   document.addEventListener('keydown', (e) => { if (isToggleKey(e)) { e.preventDefault(); toggle(); } });
+  // W4: Esc klappt das schwebende Terminal ein – nicht beim Tippen im Terminal (Claude braucht Esc zum Unterbrechen)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !dock || dock.hidden || dock.classList.contains('embedded') || dock.classList.contains('dm-min')) return;
+    if (document.querySelector('dialog[open]') || e.target.closest?.('.xterm,input,textarea,select,[contenteditable]')) return;
+    setMin(true);
+  });
   $('termBtn')?.addEventListener('click', () => toggle());
   loadProfiles();
   drawStatus();

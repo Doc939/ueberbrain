@@ -887,17 +887,28 @@ body.vistaHome #note .focusMany .fGrid{grid-template-columns:repeat(auto-fill,mi
 @media (min-width:781px){html body.newui.railLabels:not(.railmini) #side{left:218px}}
 #graphView .vaultBack{position:absolute;left:18px;bottom:44px;z-index:5;font:inherit;font-size:12.5px;border-radius:999px;border:1px solid var(--vista-edge,#ffffff33);background:#ffffff1f;color:#fff;padding:5px 12px;cursor:pointer}
 #graphView .vaultBack:hover{background:#ffffff38}
-/* R21: Terminal schwebt (überdeckt statt zu quetschen) und dockt an */
-html body.newui #tdock.dm-right,html body.newui #tdock.dm-bottom,html body.newui #tdock.dm-full{position:fixed;z-index:60;border:1px solid var(--vista-edge);border-radius:22px;box-shadow:0 25px 85px #07171d60;overflow:hidden;max-width:none}
-html body.newui #tdock.dm-right{top:96px;right:16px;bottom:16px;min-width:360px;max-width:60vw}
-html body.newui #tdock.dm-bottom{left:232px;right:16px;bottom:16px;height:42vh!important;width:auto!important}
-html body.newui #tdock.dm-full{top:96px;left:232px;right:16px;bottom:16px;width:auto!important}
-html body.newui.railmini #tdock:is(.dm-bottom,.dm-full),html body.newui:not(.railLabels) #tdock:is(.dm-bottom,.dm-full){left:96px}
-html body.newui #tdock:is(.dm-bottom,.dm-full) .tdres{display:none}
-html body.newui #tdock:is(.dm-right,.dm-bottom) .tdside{display:none}
+/* W4 (Rami 21.12.): Terminal schwebt unten über der App, Höhe frei (--th), einklappbar zur Leiste */
+html body.newui #tdock.dm-bottom{position:fixed;z-index:60;left:232px;right:16px;bottom:16px;width:auto!important;max-width:none;height:var(--th,50vh)!important;border:1px solid var(--vista-edge);border-radius:22px;box-shadow:0 25px 85px #07171d60;overflow:hidden}
+html body.newui.railmini #tdock.dm-bottom,html body.newui:not(.railLabels) #tdock.dm-bottom{left:96px}
+html body.newui #tdock.dm-bottom .tdres{display:block;top:0;bottom:auto;left:0;right:0;width:auto;height:7px;cursor:ns-resize;z-index:3}
+html body.newui #tdock.dm-bottom .tdres:hover{background:#ffffff26}
+html body.newui #tdock.dm-bottom .tdside{display:none}
+html body.newui #tdock.dm-bottom.dm-min{height:auto!important}
+html body.newui #tdock.dm-min>:not(.tdhead){display:none!important}
+body.tdragging{cursor:ns-resize;user-select:none}
 #tdock .tdmodes{display:inline-flex;gap:2px}
-#tdock .tdmodes .btn{min-width:30px;padding-inline:8px}
+#tdock .tdmodes .btn{min-width:30px;padding-inline:9px}
 #tdock .tdmodes .btn.on{background:#ffffff2e}
+#tdock .tdfold{min-width:30px;font-size:15px;line-height:1}
+#tdock.dm-min .tdhead{cursor:pointer}
+/* W5: Terminal-Knopf mittig in der Leiste, hervorgehoben */
+html body.newui #rail #termBtn.railTerm{background:#1f8a6c;color:#fff;box-shadow:0 4px 14px #0003;transform:scale(1.08)}
+html body.newui #rail #termBtn.railTerm.on{background:var(--vista-light,#fff);color:#15282e}
+html body.newui #rail #termBtn.railTerm:hover{transform:scale(1.13)}
+/* W3: Datum + Uhrzeit oben auf Start */
+:is(.today,.jv)>.vclock{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-size:15px;margin:0 0 14px;opacity:.85}
+.vclock .vctime{font-size:17px;font-variant-numeric:tabular-nums}
+.vclock .vcsep{opacity:.5}
 /* R14: Eingang am Brief-Symbol */
 .eingang{position:fixed;z-index:70;width:min(440px,92vw);max-height:70vh;overflow:auto;padding:16px 16px 14px;border-radius:22px;background:var(--vista-glass,#1b2b30ee);backdrop-filter:var(--vista-lens,blur(18px));border:1px solid var(--vista-edge,#ffffff2a);box-shadow:0 25px 85px #07171d60;color:var(--vista-ink,#fff);display:flex;flex-direction:column;gap:10px}
 .eingang .egHead{display:flex;align-items:center;justify-content:space-between}
@@ -972,3 +983,20 @@ body.newui #note:has(>.todopage){height:100%;box-sizing:border-box;display:flex;
 .pflege .pflist summary{cursor:pointer;font-size:13px;opacity:.8;margin:6px 0}
 .pflege .pfitem{font-size:13px;padding:2px 0}
 .pflege .pfrow{display:flex;gap:8px;margin-top:8px}
+/* W6: Todo-Spalte kurzzeitig groß */
+.todopage .tdcol{position:relative}
+.todopage .tdmax{position:absolute;top:11px;right:12px;z-index:2;width:30px;height:30px;border-radius:10px;border:1px solid var(--vista-edge,#ffffff22);background:transparent;color:inherit;font-size:15px;cursor:pointer;opacity:.75}
+.todopage .tdmax:hover{opacity:1;background:var(--vista-hover,#ffffff14)}
+.todopage .tdcolhead,.todopage .tdcol .vtasks>.vrow{padding-right:40px}
+.todopage .tdcols.tdmaxed{grid-template-columns:1fr}
+.todopage .tdcols.tdmaxed>.tdcol:not(.on){display:none}
+.todopage:has(.tdmaxed) .tdquick{display:none}
+/* W7: Ideen für bestehende Projekte */
+.icmeta .ictag.forp{background:#1f8a6c2e;border-color:#1f8a6c66}
+.icmeta .ictag.forp.taken{opacity:.6}
+.vcomposer .vforp{flex:0 0 auto;max-width:220px}
+.pideas{margin-top:16px;padding:14px 16px;border-radius:22px;background:var(--vista-glass,#0e1d22cc);border:1px solid var(--vista-edge,#ffffff22)}
+.pideas h3{margin:0 0 8px;font-size:17px}
+.pideas .pidea{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--vista-hair,#ffffff14)}
+.pideas .pideatx{flex:1;min-width:0}
+.jv>.vclock{margin:0 0 6px}

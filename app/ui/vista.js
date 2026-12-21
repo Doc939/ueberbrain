@@ -282,6 +282,15 @@ function home(today){
  focus(card);syncStars();
  const left=one('.tleft',today);if(left&&!one('.trow',left)&&!one('button',left))left.hidden=true;
  right.hidden=true;today.append(card);window.Vista.home(today,list,card) // R12: list bleibt unangehängt
+ clock(today);
+}
+// W3 (Rami 21.12.): schmale Zeile mit Datum + Uhrzeit oben auf Start, läuft live mit
+function clock(today){
+ const c=node('div','vclock');c.setAttribute('aria-live','off');
+ const en=window.UBLang?.lang==='en',loc=en?'en-US':'de-DE';
+ const tick=()=>{if(!c.isConnected&&c.dataset.on)return clearInterval(timer);c.dataset.on=1;const d=new Date();
+  c.replaceChildren(node('span','vcday',d.toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long'})),node('span','vcsep','·'),node('b','vctime',d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'})))};
+ const timer=setInterval(tick,10000);const top=today.closest('#note')?.querySelector('.jv');(top||today).prepend(c);tick(); // über dem Leitsatz, sonst oben in Start
 }
 function decorate(){
  const wrap=one('.dashwrap:not(.editing)',note);
