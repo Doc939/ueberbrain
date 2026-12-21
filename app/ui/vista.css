@@ -1023,7 +1023,7 @@ body.newui #note:has(>.todopage){height:100%;box-sizing:border-box;display:flex;
 .vslot .vresize{position:absolute;right:4px;bottom:4px;width:22px;height:22px;z-index:6;cursor:nwse-resize;border-right:3px solid #a2edc5;border-bottom:3px solid #a2edc5;border-radius:0 0 10px 0;opacity:.85}
 .vslot .vresize:hover{opacity:1;transform:scale(1.15)}
 body.vsizing{cursor:nwse-resize}
-@media(max-width:780px){html body.newui #note .vgrid>.vslot{grid-row:auto!important;grid-column:auto!important;height:calc(var(--rows) * 40px + (var(--rows) - 1) * 14px);flex:none}}
+@media(max-width:780px){html body.newui #note .vgrid>.vslot{grid-row:span var(--rows)!important;grid-column:1/-1!important;flex:none}html body.newui #note .vgrid{display:grid!important;grid-auto-flow:row}}
 /* W13: Start = Pflege-Hinweis oben, darunter das Raster über die ganze Breite (Pending, Todos im Fokus, Projekte im Fokus sind Bausteine) */
 body.vistaHome #note .today{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto minmax(0,1fr)!important}
 body.vistaHome #note .today>.tleft{grid-column:1;grid-row:auto;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;padding:0;overflow:visible}
