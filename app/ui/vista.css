@@ -1056,3 +1056,10 @@ body.vistaHome #note .today:has(>.vshelf:not([hidden])){flex:none;height:auto;gr
 body.vistaHome #note .today:has(>.vshelf:not([hidden]))>.vgrid{overflow:visible}
 body.vistaHome #note .dash>section.w:has(.today>.vshelf:not([hidden])),body.vistaHome #note:has(.today>.vshelf:not([hidden])) :is(.dashwrap,.dash,.wi,.wb){flex:none;height:auto}
 body.vistaHome #note:has(.today>.vshelf:not([hidden])){height:auto}
+html body.vistaHome #view:has(.today>.vshelf:not([hidden])){overflow-y:auto!important}
+/* Fix 21.12.: schmales Fenster – ganze Seite scrollt statt nur das Raster */
+@media(max-width:780px){
+ html body.vistaHome #view{overflow-y:auto!important}
+ body.vistaHome #note,body.vistaHome #note :is(.dashwrap,.dash,.wi,.wb),body.vistaHome #note .dash>section.w:has(.today),body.vistaHome #note .today{flex:none!important;height:auto!important}
+ body.vistaHome #note .today>.vgrid{overflow:visible!important;padding-bottom:110px}
+}
