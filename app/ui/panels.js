@@ -84,6 +84,22 @@
     (window.UBPretty ? window.UBPretty.into(txt, t.text) : (txt.textContent = t.text));
     txt.title = t.text;
     row.append(cb, txt);
+    if (!t.done) {
+      const star = el('button', 'tstar' + (/\u2B50/.test(t.raw) ? ' on' : ''), /\u2B50/.test(t.raw) ? '★' : '☆');
+      star.title = 'Im Fokus (⭐ im Vault)';
+      star.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const on = !/\u2B50/.test(t.raw);
+        try {
+          const nt = await invoke('star_task', { rel, line: t.line, raw: t.raw, on });
+          Object.assign(t, { raw: nt.raw, text: nt.text });
+          (window.UBPretty ? window.UBPretty.into(txt, t.text) : (txt.textContent = t.text));
+          star.textContent = on ? '★' : '☆'; star.classList.toggle('on', on);
+          toast(on ? 'In „Todos im Fokus“' : 'Aus dem Fokus genommen');
+        } catch (err) { toast(String(err), true); }
+      });
+      row.append(star);
+    }
     cb.addEventListener('change', async () => {
       const want = cb.checked;
       row.classList.add('busy');
@@ -130,20 +146,74 @@
   async function showTodos() {
     window.UBNav?.enter('todos', () => showTodos());
     const w = begin('todos', 'Todos – ' + UBPath.todo);
+    w.classList.add('todopage');
     w.append(el('h1', null, 'Todos'));
-    const tools = el('div', 'tools');
-    tools.append(fileLink(UBPath.todo, 'Datei öffnen'));
-    doneToggle(tools, showTodos);
-    w.append(tools);
-    try {
-      const list = await invoke('tasks', { rel: UBPath.todo });
-      const open = list.filter((t) => !t.done).length;
-      tools.prepend(el('span', null, `${open} offen`));
-      taskList(w, UBPath.todo, list);
-      if (window.Vista) window.Vista.taskBrowser(w); else w.append(el('p', 'muted', 'Projektaufgaben stehen unter 📁 Projekte.'));
-    } catch (e) {
-      w.append(el('p', 'err', 'Fehler: ' + e));
-    }
+    // R18: Schnellfeld statt „＋ Todo“
+    const quick = el('div', 'vcomposer tdquick');
+    const f = el('input', 'vfield'); f.placeholder = 'Was möchtest du erledigen?';
+    const add = el('button', 'vb solid', 'Festhalten');
+    const submit = async () => {
+      if (!f.value.trim()) return f.focus();
+      try { await invoke('new_task', { rel: UBPath.todo, text: f.value.trim(), date: today() }); showTodos(); } catch (e) { toast(String(e), true); }
+    };
+    f.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    add.addEventListener('click', submit);
+    quick.append(f, add);
+    w.append(quick);
+    let list;
+    try { list = await invoke('tasks', { rel: UBPath.todo }); } catch (e) { w.append(el('p', 'err', 'Fehler: ' + e)); return; }
+    if (!w.isConnected) return;
+    // R17: Pillen Alle · Im Fokus · Fällig · je Abschnitt
+    const day = new Date().toISOString().slice(0, 10);
+    const dueOf = (t) => (t.raw.match(/📅\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+    const isDue = (t) => { const d = dueOf(t); return !!d && d <= day; };
+    const isStar = (t) => /\u2B50/.test(t.raw);
+    const shortSec = (x) => x.replace(/^[^\p{L}\d]+/u, '').split(/\s+[—–(]/)[0].trim();
+    const secs = [...new Set(list.filter((t) => !t.done && t.section && !/^Index/.test(t.section)).map((t) => t.section))];
+    let filt = localStorage.getItem('ub.todos.filter') || 'Alle';
+    if (!['Alle', 'Im Fokus', 'Fällig', ...secs].includes(filt)) filt = 'Alle';
+    const pills = el('div', 'tdpills');
+    const cols = el('div', 'tdcols');
+    const left = el('section', 'tdcol'), right = el('section', 'tdcol');
+    const lh = el('div', 'tdcolhead'); lh.append(el('h3', null, 'Allgemein'), el('span', 'spacer'));
+    doneToggle(lh, showTodos);
+    lh.append(fileLink(UBPath.todo, 'Datei'));
+    const lbody = el('div', 'tdscroll');
+    left.append(lh, lbody);
+    const rbody = el('div', 'tdscroll');
+    right.append(rbody);
+    cols.append(left, right);
+    const count = (k) => list.filter((t) => !t.done && (k === 'Alle' ? !/^Index/.test(t.section || '') : k === 'Im Fokus' ? isStar(t) : k === 'Fällig' ? isDue(t) : t.section === k)).length;
+    const drawPills = () => {
+      pills.replaceChildren();
+      for (const k of ['Alle', 'Im Fokus', 'Fällig', ...secs]) {
+        const b = el('button', 'ipill' + (k === filt ? ' on' : ''));
+        b.append(document.createTextNode((k === 'Alle' || k === 'Im Fokus' || k === 'Fällig' ? k : shortSec(k)) + ' '), el('b', null, String(count(k))));
+        b.title = k;
+        b.addEventListener('click', () => { filt = k; localStorage.setItem('ub.todos.filter', k); drawPills(); drawLeft(); });
+        pills.append(b);
+      }
+    };
+    const closed = new Set(JSON.parse(localStorage.getItem('ub.todos.closed') || '[]'));
+    const drawLeft = () => {
+      lbody.replaceChildren();
+      const shown = list.filter((t) => (showDone || !t.done) && !/^Index/.test(t.section || '') &&
+        (filt === 'Alle' || (filt === 'Im Fokus' ? isStar(t) : filt === 'Fällig' ? isDue(t) : t.section === filt)));
+      if (!shown.length) { lbody.append(el('p', 'muted', filt === 'Alle' ? 'Alles erledigt.' : 'Hier ist gerade nichts.')); return; }
+      const groups = new Map();
+      for (const t of shown) { const k = t.section || 'Ohne Abschnitt'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
+      for (const [sec, ts] of groups) {
+        const d = el('details', 'tdsec'); d.open = !closed.has(sec);
+        const sum = el('summary'); sum.append(el('span', null, sec), el('b', null, String(ts.filter((t) => !t.done).length)));
+        d.append(sum);
+        d.addEventListener('toggle', () => { d.open ? closed.delete(sec) : closed.add(sec); localStorage.setItem('ub.todos.closed', JSON.stringify([...closed])); });
+        for (const t of ts) d.append(taskRow(UBPath.todo, t));
+        lbody.append(d);
+      }
+    };
+    w.append(pills, cols);
+    drawPills(); drawLeft();
+    if (window.Vista) window.Vista.taskBrowser(rbody); else rbody.append(el('p', 'muted', 'Projektaufgaben stehen unter Projekte.'));
   }
 
   // ---------- Projekte ----------
@@ -283,7 +353,7 @@
       when = new Date(+(src[4] || now.getFullYear()), +src[3] - 1, +src[2]);
       if (!src[4] && when > now) when.setFullYear(now.getFullYear() - 1);
     }
-    return { title, body, tags, who: src ? src[1].trim() : '', date: src && src[2] ? `${src[2].padStart(2, '0')}.${src[3].padStart(2, '0')}.` : '', fresh: when && (Date.now() - when) / 86400000 < 7, isProj, full: plain };
+    return { title, body, tags, who: src ? src[1].trim() : '', date: src && src[2] ? `${src[2].padStart(2, '0')}.${src[3].padStart(2, '0')}.` : '', fresh: when && (Date.now() - when) / 86400000 < 7, when: when ? when.getTime() : 0, isProj, full: plain };
   }
 
   async function showIdeas() {
@@ -303,17 +373,18 @@
     w.append(head);
     let list;
     try { list = await invoke('ideas'); } catch (e) { w.append(el('p', 'err', 'Fehler: ' + e)); return; }
-    const items = list.map((idea) => ({ idea, ...ideaParts(idea) }));
-    const sections = ['Alle', ...new Set(items.map((x) => x.idea.section).filter(Boolean))];
-    if (!sections.includes(ideaFilter)) ideaFilter = 'Alle';
+    const items = list.map((idea, i) => ({ idea, i, ...ideaParts(idea) }));
+    // R20 (Rami 21.12.): keine Abschnitts-Pillen mehr – nur Neueste/Älteste zuerst + Suche
+    ideaFilter = 'Alle';
     const bar = el('div', 'ibar');
-    for (const sec of sections) {
-      const n = sec === 'Alle' ? items.length : items.filter((x) => x.idea.section === sec).length;
-      const p = el('button', 'ipill' + (sec === ideaFilter ? ' on' : ''));
-      p.append(document.createTextNode(sec + ' '), el('b', null, String(n)));
-      p.addEventListener('click', () => { ideaFilter = sec; showIdeas(); });
-      bar.append(p);
+    const order = localStorage.getItem('ub.ideas.order') || 'neu';
+    const seg = el('div', 'iseg');
+    for (const [k, t] of [['neu', 'Neueste zuerst'], ['alt', 'Älteste zuerst']]) {
+      const b = el('button', order === k ? 'on' : '', t);
+      b.addEventListener('click', () => { localStorage.setItem('ub.ideas.order', k); showIdeas(); });
+      seg.append(b);
     }
+    bar.append(seg, el('span', 'muted', String(items.length) + ' Ideen'));
     const q = el('input', 'isearch');
     q.type = 'search';
     q.placeholder = 'Ideen durchsuchen …';
@@ -325,13 +396,14 @@
     const draw = () => {
       grid.innerHTML = '';
       const ql = ideaQuery.toLowerCase();
-      const shown = items.filter((x) => (ideaFilter === 'Alle' || x.idea.section === ideaFilter) && (!ql || x.full.toLowerCase().includes(ql)))
-        .sort((a, b) => a.isProj - b.isProj);
+      const age = (x) => x.when || 0; // ohne Datum: Reihenfolge in der Datei (weiter unten = neuer)
+      const shown = items.filter((x) => !ql || x.full.toLowerCase().includes(ql))
+        .sort((a, b) => a.isProj - b.isProj || (order === 'neu' ? age(b) - age(a) || b.i - a.i : age(a) - age(b) || a.i - b.i));
       if (!shown.length) {
         grid.append(el('p', 'muted iempty', items.length ? 'Keine Idee passt zum Filter.' : 'Noch keine Ideen. Schreib oben ins Suchfeld „Merk dir: …“ und sortier es aus der Inbox hierher – oder trag sie direkt in die Ideen-Datei ein.'));
         return;
       }
-      for (const x of shown) grid.append(ideaCard(x));
+      for (const x of shown) { const c = ideaCard(x); if (x.idea.section) c.append(el('span', 'isecmark', x.idea.section)); grid.append(c); }
     };
     q.addEventListener('input', () => { ideaQuery = q.value; draw(); });
     draw();

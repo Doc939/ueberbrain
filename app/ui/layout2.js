@@ -117,7 +117,27 @@
   const rail = document.getElementById('rail');
   if (!rail) return;
   const KEY = 'ub.rail.labels';
-  const NAMES = { home: 'Start', graphBtn: 'Zusammenhänge', designBtn: 'Aussehen', mobilBtn: 'Handy', orders: 'KI', sideBtn: 'Notizen', termBtn: 'Terminal' };
+  const NAMES = { home: 'Start', graphBtn: 'Zusammenhänge', designBtn: 'Aussehen', mobilBtn: 'Handy', orders: 'KI', sideBtn: 'Vault', termBtn: 'Terminal' };
+  // R22–R25 (Rami 21.12.): KI-Seite, Graph (→ Vault), Handy, Aussehen, Hell/Dunkel nicht mehr in der Leiste
+  for (const s of ['.panelBtn[data-panel="orders"]', '#graphBtn', '#mobilBtn', '#designBtn', '#modeBtn', '#railMore']) rail.querySelector(s)?.classList.add('railOff');
+  // R23: „Vault“ = Notizen + Graph auf einer Seite, Umschalter Liste | Graph im Kopf der Seitenleiste
+  (function vaultToggle() {
+    const head = document.querySelector('#side header'), ttl = document.querySelector('#side .sidettl');
+    if (!head || head.querySelector('.vaultSeg')) return;
+    if (ttl) ttl.textContent = 'Vault';
+    const seg = document.createElement('div'); seg.className = 'vaultSeg';
+    const mk = (label, graph) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.graph = graph ? '1' : ''; b.addEventListener('click', () => { const open = !document.getElementById('graphView').hidden; if (open !== graph) document.getElementById('graphBtn').click(); sync(); }); return b; };
+    const sync = () => { const open = !document.getElementById('graphView').hidden; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', !!b.dataset.graph === open)); };
+    seg.append(mk('Liste', false), mk('Graph', true));
+    ttl ? ttl.after(seg) : head.prepend(seg);
+    // Im Graph: Weg zurück zur Liste, und „Vault“ in der Leiste bleibt markiert
+    const gv = document.getElementById('graphView');
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'vaultBack'; back.textContent = '← Liste';
+    back.addEventListener('click', () => { document.getElementById('graphBtn').click(); if (document.body.classList.contains('noside')) document.getElementById('sideBtn').click(); });
+    gv.append(back);
+    new MutationObserver(() => { sync(); document.getElementById('sideBtn').classList.toggle('on', !gv.hidden || !document.body.classList.contains('noside')); }).observe(gv, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+  })();
   rail.querySelectorAll('.rl').forEach((b) => {
     const k = b.id || b.dataset.panel;
     const sp = b.querySelector('span');

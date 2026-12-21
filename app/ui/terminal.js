@@ -113,7 +113,21 @@
     const close = el('button', 'btn small tdclose', '×');
     close.title = 'Terminal-Leiste schließen (laufende Terminals laufen weiter)';
     close.addEventListener('click', () => toggle(false));
-    head.append(tabsEl, el('span', 'spacer'), grp, add, close);
+    // R21 (Rami 21.12.): Terminal schwebt über der Seite und dockt rechts oder unten an; „Groß“ = eigene Seite
+    const MKEY = 'ub.term.mode';
+    const modes = el('div', 'tdmodes');
+    const setMode = (m) => {
+      dock.classList.remove('dm-right', 'dm-bottom', 'dm-full'); dock.classList.add('dm-' + m);
+      localStorage.setItem(MKEY, m);
+      modes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+      requestAnimationFrame(() => fitCur());
+    };
+    for (const [m, label, tip] of [['right', '▕', 'Rechts andocken'], ['bottom', '▁', 'Unten andocken'], ['full', '⛶', 'Groß – eigene Seite']]) {
+      const b = el('button', 'btn small', label); b.dataset.m = m; b.title = tip; b.setAttribute('aria-label', tip);
+      b.addEventListener('click', () => setMode(m)); modes.append(b);
+    }
+    head.append(tabsEl, el('span', 'spacer'), grp, add, modes, close);
+    setTimeout(() => setMode(localStorage.getItem(MKEY) || 'right'));
     const form = el('div', 'tdform');
     form.id = 'tdform';
     cmdsEl = el('div', 'tdcmds');

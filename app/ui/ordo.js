@@ -141,8 +141,7 @@
     body.append(group('Allgemein',
       row('Sprache', 'Deine Notizen werden nie übersetzt.', seg([['de', 'Deutsch'], ['en', 'English']], window.UBLang?.lang || 'de', (v) => window.UBLang.set(v))),
       row('Erscheinungsbild', null, seg([['auto', 'Wie Gerät'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], window.UBHome?.getMode?.() || 'auto', (v) => window.UBHome?.setMode(v))),
-      row('Alle Bereiche in der Leiste', 'Sonst erscheinen KI, Terminal, Zusammenhänge und Handy erst, wenn du sie brauchst.', sw(!!window.OrdoRail?.isAll(), (on) => window.OrdoRail?.showAll(on))),
-      row('Design anpassen', 'Hintergrund, Oberfläche und Farbpalette', (() => { const b = el('button', 'btn', 'Design öffnen'); b.addEventListener('click', () => { closeSettings(); (window.VistaLook ? window.VistaLook.open() : window.UBHome?.design()); }); return b; })()),
+      row('Aussehen', 'Hintergrund, Oberfläche und Farbpalette', (() => { const b = el('button', 'btn', 'Aussehen öffnen'); b.addEventListener('click', () => { closeSettings(); (window.VistaLook ? window.VistaLook.open() : window.UBHome?.design()); }); return b; })()),
     ));
 
     const affHint = personal?.aff_file ? 'Datei: ' + personal.aff_file : 'Noch keine Datei – unten unter Prompts „Affirmationen & Ziele“ kopieren.';
@@ -154,7 +153,7 @@
     if (personal?.goals_file) goalRow.append(openFile(personal.goals_file));
     body.append(group('Home',
       row('Projekte anzeigen als', null, seg([['etappen', 'Etappen'], ['prozent', 'Prozent']], LS.get('ub.projStyle', 'etappen'), (v) => { LS.set('ub.projStyle', v); refreshHome(); })),
-      affRow, goalRow,
+      affRow,
     ));
 
     // Prompts (W14): kopieren und der eigenen KI geben
@@ -181,7 +180,9 @@
     body.append(group('Ordner & Einrichtung', row('Ordner', check?.checks?.[0]?.hint || '–', setupBtn), row('Was darf die KI?', 'Rechte, wohin Daten gehen, wo alles protokolliert wird', trustBtn), ruleRow));
     const mobBtn = el('button', 'btn small', 'Öffnen');
     mobBtn.addEventListener('click', () => { closeSettings(); openMobil(); });
-    body.append(group('Ordo Mobil', row('Ordo auf dem Handy', 'Link, Verbindungscheck und Einrichtung', mobBtn)));
+    const mobRow = row('Ordo auf dem Handy', mobilState.bad ? 'Verbindung gestört – bitte prüfen' : mobilState.neu ? 'Noch nicht eingerichtet' : 'Link, Verbindungscheck und Einrichtung', mobBtn);
+    mobRow.classList.toggle('obad', mobilState.bad); mobRow.classList.toggle('onew', !mobilState.bad && mobilState.neu);
+    body.append(group('Ordo Mobil', mobRow));
 
     const updBtn = el('button', 'btn small', 'Nach Updates suchen');
     updBtn.addEventListener('click', async () => { updBtn.disabled = true; const r = await checkUpdate(true); updBtn.disabled = false; if (!r) toast('Ordo ist aktuell'); });
@@ -201,14 +202,19 @@
 
   // ---------- Ordo Mobil: Link zur Handy-Version, Verbindungscheck, Einrichtung ----------
   const PHONE = '<svg viewBox="0 0 24 24"><path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M11 4h2"/><path d="M12 17v.01"/></svg>';
+  // R24: Handy liegt in den Einstellungen. Problem → rotes „!“ am Einstellungen-Knopf; nicht eingerichtet → Kachel dort orange.
+  let mobilState = { bad: false, neu: false };
   function mobilBadge(state) {
-    const c = $('cntMobil'), b = $('mobilBtn');
-    if (!c || !b) return;
-    const neu = !LS.get('ub.mobilSeen') && !state?.url;
-    const bad = state?.url && !state.ready;
-    c.textContent = bad ? '!' : neu ? 'neu' : '';
-    c.classList.toggle('warn', !!(bad || neu));
-    b.title = bad ? 'Ordo Mobil – Verbindung prüfen' : 'Ordo Mobil – Ordo auf dem Handy';
+    const neu = !state?.url;
+    const bad = !!(state?.url && !state.ready);
+    mobilState = { bad, neu };
+    const s = $('settingsBtn');
+    if (!s) return;
+    let c = s.querySelector('.cnt');
+    if (!c) { c = el('b', 'cnt warn'); s.append(c); }
+    c.textContent = bad ? '!' : '';
+    s.classList.toggle('mobilBad', bad);
+    s.title = bad ? 'Einstellungen – Ordo Mobil: Verbindung prüfen' : 'Einstellungen';
   }
   let mobilLast = 0;
   async function mobilWatch(force) {

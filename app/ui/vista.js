@@ -101,7 +101,7 @@ const marks=[
  ['#43b9a2','#09665f','M2 12h5l3-9 4 18 3-9h5']
 ];
 const names=['Ordo','MT5-Scalper','Open-Source','Date-Pot','Product-Hunt-Daily','Trade-Watch'];
-const mark=name=>{let i=names.indexOf(name);let [a,b,path]=marks[i<0?1+name.length%5:i];const el=node('span','crest');el.style.background='linear-gradient(145deg,'+a+','+b+')';el.innerHTML=i===0?one('.ordomark').outerHTML:glyph(path,21);return el};
+const mark=name=>{if(window.OrdoMeta)return window.OrdoMeta.mark(name);let i=names.indexOf(name);let [a,b,path]=marks[i<0?1+name.length%5:i];const el=node('span','crest');el.style.background='linear-gradient(145deg,'+a+','+b+')';el.innerHTML=i===0?one('.ordomark').outerHTML:glyph(path,21);return el};
 // Die Landschaft wird auf eine unsichtbare Zeichenfläche gemalt und als Bild gezeigt: WebView2 verwirft Zeichenflächen, sobald das Fenster verdeckt ist.
 const canvas=node('canvas','mountainSource');canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;visibility:hidden;pointer-events:none;z-index:-4';document.body.prepend(canvas);
 const scenery=node('img','mountains');scenery.alt='';scenery.setAttribute('aria-hidden','true');document.body.prepend(scenery);
@@ -177,6 +177,8 @@ const guessKind=p=>{const k=window.OrdoKinds?.get(p.name)?.art;if(k==='ziel')ret
 function readFocus(){try{const f=JSON.parse(localStorage.getItem(FOCUS));if(Array.isArray(f))return f.filter(x=>data(x.name))}catch{}return null}
 function saveFocus(f){const s=JSON.stringify(f);localStorage.setItem(FOCUS,s);invoke('vista_layout_save',{scope:'fokus',data:s}).catch(e=>window.UBPanels.toast('Fokus nicht im Vault gespeichert: '+e,true))}
 try{const v=await invoke('vista_layout_load',{scope:'fokus'});if(v)localStorage.setItem(FOCUS,v)}catch{}
+// R12: ☆ für den Fokus auch in der Projektbibliothek und im Projektkopf
+window.OrdoFocus={has:n=>(readFocus()||[]).some(x=>x.name===n),toggle:n=>{const f=readFocus()||[];const on=f.some(x=>x.name===n);const p=data(n);saveFocus(on?f.filter(x=>x.name!==n):[...f,{name:n,kind:p?guessKind(p):'arbeiten'}]);document.dispatchEvent(new CustomEvent('ordo-focus',{detail:{name:n,on:!on}}));return !on}};
 await loadOrders();await window.OrdoKinds?.ready;
 // Projektart geändert (Projektkopf): Fokus-Karten folgen – Ziel → Ziel-Karte, dauerhaft → Arbeiten
 document.addEventListener('ordo-kinds',e=>{const f=readFocus();if(!f)return;const x=f.find(v=>v.name===e.detail.name);if(!x)return;const art=e.detail.entry?.art;const want=art==='ziel'?'ziel':art==='dauerhaft'&&x.kind==='ziel'?'arbeiten':x.kind;if(want===x.kind)return;x.kind=want;saveFocus(f);const box=one('.focusMany');if(box){focus(box);syncStars()}});
@@ -247,14 +249,18 @@ function focus(box){
  let f=readFocus();if(!f){f=startFocus();saveFocus(f)}
  const grid=node('div','fGrid');
  const redraw=()=>{focus(box);syncStars()};
- for(const e of f)grid.append(focusCard(e,redraw));
+ const rank=n=>{const p=window.OrdoMeta?.prio(n);return p?window.OrdoMeta.PRIO.indexOf(p):1.5}; // R10: hoch zuerst
+ for(const e of [...f].sort((a,b)=>rank(a.name)-rank(b.name)))grid.append(focusCard(e,redraw));
  if(!f.length){const empty=node('button','fEmpty');empty.type='button';empty.append(node('b','','Noch kein Projekt im Fokus'),node('span','','Wähle Projekte, an denen du arbeitest, die eine KI für dich erledigt oder die ein Ziel verfolgen.'));empty.onclick=add.onclick;grid.append(empty)}
  if(pop)box.append(pop);box.append(head,grid);
+ // R12: statt „Aktive Projekte“ eine Zeile zur Bibliothek
+ invoke('board').then(b=>{const act=(b.projects||[]).filter(x=>x.column==='Aktiv'&&!f.some(e=>e.name===x.name)).length;if(!act||!box.isConnected)return;
+  const more=node('button','fMore','+ '+act+' weitere aktive →');more.type='button';more.onclick=()=>window.UBPanels.api.showProjects();box.append(more)}).catch(()=>{});
 }
 let deskList=null;
 function syncStars(){if(!deskList)return;const f=readFocus()||[];for(const s of all('.lineStar',deskList)){const on=f.some(x=>x.name===s.dataset.name);s.setAttribute('aria-pressed',String(on));s.title=on?'Aus dem Fokus nehmen':'In den Fokus nehmen';s.textContent=on?'★':'☆'}}
 function home(today){
- const right=one('.tright',today);if(!right||today.dataset.ready||one('.deskList',today))return;
+ const right=one('.tright',today);if(!right||today.dataset.ready||today.dataset.vhome)return;today.dataset.vhome='1'; // R12: Liste wird nicht mehr angehängt → eigener Merker gegen Endlosschleife
  let rows=all('.prow2',right).map(r=>data(one('b',r)?.textContent)).filter(Boolean);
  if(!rows.length)rows=allProjects.slice(0,6);
  const list=node('section','deskList'),card=node('section','focusPane');deskList=list;
@@ -275,7 +281,7 @@ function home(today){
  }
  focus(card);syncStars();
  const left=one('.tleft',today);if(left&&!one('.trow',left)&&!one('button',left))left.hidden=true;
- right.hidden=true;today.append(list,card);window.Vista.home(today,list,card)
+ right.hidden=true;today.append(card);window.Vista.home(today,list,card) // R12: list bleibt unangehängt
 }
 function decorate(){
  const wrap=one('.dashwrap:not(.editing)',note);

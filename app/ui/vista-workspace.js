@@ -40,7 +40,7 @@ if(location.hash.startsWith('#block='))try{solo=JSON.parse(decodeURIComponent(lo
 const make=(t,w=6)=>({t,w,id:uid()});
 const typeOf=n=>{const t=read('type.'+n,'Projekt');return t==='Werkstatt'?'Projekt':t};
 const layouts={
- Home:[['focus',12],['list',12]],
+ Home:[['focus',12]],
  Projekt:[['next',7],['progress',5],['weg',6],['resources',6],['stand',6],['ki',6],['dateien',6],['notepad',6]],
  Produkt:[['next',7],['progress',5],['weg',6],['resources',6],['stand',6],['ki',6],['skills',6],['commands',6],['dateien',6],['notepad',6]]
 };
@@ -53,6 +53,7 @@ function mount({host,p,fill,list,card}){
  host.dataset.ready='1';
  const names={...catalog};
  if(home){
+  delete names.list;
   for(const [t,b] of Object.entries(UBHome.types))if(!['today','greet','note','jarvis'].includes(t))names['home_'+t]=b.name;
  }else{
   delete names.list;delete names.focus;
@@ -60,13 +61,13 @@ function mount({host,p,fill,list,card}){
  }
  const source=()=>home?projects.find(x=>x.name===current)||projects[0]:p;
  const preset=()=>home?'Home':typeOf(p.name);
- let items=(read(k,null)??makeLayout(preset())).filter(i=>i.t!=='home_jarvis'),editing=false,stack=[];
+ let items=(read(k,null)??makeLayout(preset())).filter(i=>i.t!=='home_jarvis'&&!(home&&i.t==='list')),editing=false,stack=[]; // R12: „Aktive Projekte“ nicht mehr auf Start
  if(!read(k,null))save(k,items);
  // Jede Änderung zusätzlich als Datei im Vault (<Hub>/Vista/…json), damit sie Neuinstallation und andere Geräte übersteht.
  const store=()=>{save(k,items);call("vista_layout_save",{scope,data:JSON.stringify(items)}).catch(e=>toast("Anordnung nicht im Vault gespeichert: "+e,true))};
  const grid=el('div','vgrid'),tool=el('div','vtools'),shelf=el('div','vshelf'),trash=el('div','vtrash','Hier ablegen zum Ausblenden');
  host.append(tool,shelf,grid);
- if(home)window.OrdoChecklist?.mount(host,tool); // Loop 3 F2: Erste Schritte
+ if(home)window.OrdoChecklist?.mount(host,tool); // Loop 3 F2: Erste Schritte (R16: nach Abschluss nie mehr)
  const title=i=>i.title||names[i.t]||i.t;
  const change=(fn,scroll)=>{stack.push(structuredClone(items));if(stack.length>40)stack.shift();fn();store();render();if(scroll)requestAnimationFrame(()=>$('#'+scroll,grid)?.scrollIntoView({block:'nearest'}))};
  const remove=i=>change(()=>items.splice(items.indexOf(i),1));
@@ -336,7 +337,7 @@ function decoratePage(){
  if(!panel||!view||view==='home'||panel.matches('.mmwrap')||$('.phead,.vpage',panel))return;
  const h=$('h1',panel);if(!h)return;
  const header=el('div','vpage'),title=el('div','');
- const labels={projects:'Projektbibliothek',todos:'Aufgaben',ideas:'Ideensammlung',orders:'KI-Arbeit'};
+ const labels={projects:'Projektbibliothek',todos:'Todos',ideas:'Ideensammlung',orders:'KI-Arbeit'};
  if(!labels[view])return;
  title.append(el('h2','',labels[view]));header.append(title);
  if(view==='projects'){
@@ -344,7 +345,7 @@ function decoratePage(){
    header.append(btn('＋ Projekt',()=>ask('Projekt anlegen','Projektname',async name=>{await call('new_project',{name,date:today()});openProject(name)}),'vb solid'))
  }else if(view==='orders'){
    header.append(btn('Chats & Terminal',()=>chat(),'vb solid'));
- }else header.append(btn(view==='todos'?'＋ Todo':'＋ Idee',()=>localAdd(view),'vb solid'));
+ } // R18: kein „＋ Todo/＋ Idee“ mehr – beide Seiten haben das Schnellfeld „Festhalten“
  h.hidden=true;panel.prepend(header);
  if(view==='ideas'){
    const quick=el('div','vcomposer'),f=field('Was möchtest du ausprobieren?');
@@ -366,7 +367,7 @@ async function taskBrowser(panel){
  if(!projects.length)projects=await call('projects').catch(()=>[]); // Loop 3: Auswahl war leer, solange die Projekte-Seite nie offen war
  if(!projects.length){panel.append(el('p','muted','Projektaufgaben erscheinen hier, sobald du ein Projekt angelegt hast.'));return}
  if(!projects.some(p=>p.name===current))current=projects.find(p=>p.name!=='Beispiel')?.name||projects[0].name;
- const section=el('div','vtasks'),title=row(el('h3','','Projektaufgaben')),list=el('div','vstack');
+ const section=el('div','vtasks'),title=row(el('h3','','Projekte')),list=el('div','vstack');
  function draw(n){
    list.replaceChildren();const project=projects.find(p=>p.name===n);
    content(list,{t:'tasks'},project,()=>draw(n));

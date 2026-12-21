@@ -481,9 +481,8 @@
     b('+ Unterpunkt', '', addChild, 'Tab');
     b('☐ Aufgabe', 'tk', (n) => { n.task = n.task === null ? false : null; changed(); }, 'Als Aufgabe markieren – wird beim Projektstart zu TASKS.md');
     bar.append(el('span', 'sep'));
-    b('✦ Ausbauen', 'ki', (n) => ai(n, 'ausbauen'), 'KI schlägt Unterpunkte vor');
-    b('? Hinterfragen', 'ki', (n) => ai(n, 'hinterfragen'), 'KI nennt Risiken und offene Fragen');
-    b('→ Nächste Schritte', 'ki', (n) => ai(n, 'schritte'), 'KI schlägt Aufgaben vor');
+    // R19 (Rami 21.12.): ein KI-Knopf statt drei
+    b('✦ Weiterdenken', 'ki', (n) => ai(n, 'ausbauen'), 'KI schlägt Unterpunkte vor (startet nur auf Klick)');
     bar.append(el('span', 'sep'));
     b('Löschen', 'rm', remove, 'Entf');
     bar.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -559,13 +558,19 @@
     fitB.addEventListener('click', fit);
     const file = el('a', 'linkish', 'Datei');
     file.addEventListener('click', async () => { if (S.timer) await save(); open(rel); });
-    head.append(S.title, el('span', 'spacer'), S.statusEl, seg, fitB, file);
+    // R19: schlichter Kopf – Titel, „Als Projekt starten“ oben, „?“ statt Hilfetext
+    void seg;
+    const q = el('button', 'btn mmq', '?');
+    q.title = 'Klick auf einen Punkt und tippen · Enter = Punkt daneben · Tab = Unterpunkt · Doppelklick = umbenennen · Entf = löschen · Ziehen = umhängen · Mausrad = zoomen · Strg+Z = rückgängig';
+    q.addEventListener('click', () => S.vp.classList.toggle('showhelp'));
+    head.append(S.title);
     if (rel.startsWith(UBPath.mindmaps + '/')) {
       const go = el('button', 'btn primary', '▶ Als Projekt starten');
       go.title = 'Legt ' + UBPath.projects + '/<Name> an: README mit der Gliederung, TASKS.md aus den Aufgaben-Knoten; die Mindmap zieht mit';
       go.addEventListener('click', () => startProject(go));
       head.append(go);
     }
+    head.append(el('span', 'spacer'), S.statusEl, fitB, file, q);
     S.bulk = el('div', 'mmbulk');
     const ya = el('button', 'btn', '✓ alle annehmen'), na = el('button', 'btn', '✕ alle verwerfen');
     ya.addEventListener('click', () => decideAll(true));
@@ -575,7 +580,7 @@
     S.vp = el('div', 'mmvp');
     S.stage = el('div', 'mmstage');
     S.bar = makeBar();
-    const help = el('div', 'mmhelp', 'Doppelklick = umbenennen · Tab = Unterpunkt · Enter = daneben · Entf = löschen · Leertaste = auf/zu · Knoten auf Knoten ziehen = umhängen · Mausrad = zoomen · Strg+Z = rückgängig');
+    const help = el('div', 'mmhelp', 'Klick auf einen Punkt und tippen · Enter = Punkt daneben · Tab = Unterpunkt · Doppelklick = umbenennen · Entf = löschen · Ziehen = umhängen · Mausrad = zoomen · Strg+Z = rückgängig');
     S.vp.append(S.stage, S.bar, S.bulk, help);
     wireViewport(S.vp);
     w.append(head, S.vp);

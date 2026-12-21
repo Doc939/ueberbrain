@@ -37,6 +37,7 @@
     try { s = await state(); } catch { box.remove(); return; }
     if (!box.isConnected) return;
     const done = s.steps.filter((x) => x.ok).length, all = s.steps.length;
+    if (done === all) { box.remove(); localStorage.setItem(HIDE, '1'); return; } // R16: fertig → nie mehr zeigen
     const head = mk('div', 'ocHead');
     const bar = mk('div', 'ocBar'); const fill = mk('i'); fill.style.width = Math.round((done / all) * 100) + '%'; bar.append(fill);
     const hide = mk('button', 'ocHide', done === all ? 'Schließen' : 'Ausblenden'); hide.type = 'button';

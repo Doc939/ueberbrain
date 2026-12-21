@@ -205,7 +205,7 @@
     for (const item of top) gridEl.append(widget(item));
     if (!layout.length) gridEl.append(el('p', 'empty', 'Leer. Unter „Design → + Baustein“ füllst du deine Zentrale.'));
     wrapEl.append(gridEl);
-    if (rest.length) {
+    if (false && rest.length) { // R13: Pille „Mehr“ entfällt
       const more = el('details', 'more');
       more.open = localStorage.getItem('ub.more') === '1';
       more.addEventListener('toggle', () => localStorage.setItem('ub.more', more.open ? '1' : '0'));
@@ -584,18 +584,19 @@
     invoke('orders').then((v) => {
       const ws = v.orders.filter((o) => !o.done && o.waiting);
       if (!ws.length || !window.UBNext) return;
-      waitHost.append(el('div', 'rlabel', `Wartet auf dich · ${ws.length}`));
+      waitHost.append(el('div', 'rlabel', `Pending · ${ws.length}`)); // R3
       for (const o of ws.slice(0, 3)) {
         const t = el('div', 'small muted', window.UBPretty.plain(o.text.replace(/\s*—\s*wartet auf.*$/, '').replace(/\s*\(Frage:.*$/, '')));
         waitHost.append(t);
         window.UBNext.waitBox(waitHost, o, () => show(true));
       }
     }).catch(() => {});
-    left.append(el('div', 'rlabel', 'Zuerst erledigen'));
+    left.append(el('div', 'rlabel', 'Todos im Fokus')); // R15
     const list = firstThings();
+    const tbox = el('div', 'tscroll'); // R5: Kasten scrollt innen statt der Seite
     count.textContent = list.length || '';
     if (!list.length) left.append(el('p', 'muted', 'Nichts Dringendes. Gut gemacht.'));
-    for (const t of list.slice(0, 4)) {
+    for (const t of list) {
       const r = el('label', 'trow');
       const cb = el('input');
       cb.type = 'checkbox';
@@ -616,10 +617,11 @@
       window.UBPretty.into(tx, t.text);
       tx.title = t.text;
       r.append(cb, src, tx);
-      left.append(r);
+      tbox.append(r);
     }
-    const stale = (D.c.staleDates || []).length;
-    const more = list.length > 4 ? `+ ${list.length - 4} weitere · ` : '';
+    left.append(tbox);
+    const stale = 0; // R1: Check-up-Hinweise (alte Plan-Daten) nicht mehr auf Start
+    const more = '';
     if (stale || more) {
       const a = el('a', 'linkish small', `${more}${stale ? stale + ' alte Plan-Daten neu datieren' : ''}`);
       a.title = 'Roadmap-Schritte mit vergangenem Plan-Datum (keine festen Fristen)';

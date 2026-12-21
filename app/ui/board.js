@@ -6,10 +6,12 @@
   const api = () => window.UBPanels.api;
   const VKEY = 'ub.board.view', SKEY = 'ub.board.sort', TKEY = 'ub.board.tab';
   const TABS = [['Aktiv', 'Aktiv'], ['Pausiert', 'Pausiert'], ['Fertig', 'Fertig'], ['Idee', 'Ideen']];
-  const COLC = { Idee: 'var(--c4)', Aktiv: 'var(--ok)', Pausiert: 'var(--faint)', Fertig: 'var(--c1)' };
+  const TABS_ALL = [['Alle', 'Alle'], ...TABS]; // R7: „Alle“ zuerst und Standard
+  const COLC = { Alle: 'var(--accent)', Idee: 'var(--c4)', Aktiv: 'var(--ok)', Pausiert: 'var(--faint)', Fertig: 'var(--c1)' };
   let B = null, info = {}, orders = [], graph = null, wrap = null;
   if (!localStorage.getItem('ub.board.tiles')) { localStorage.setItem('ub.board.tiles', '1'); localStorage.setItem(VKEY, 'tiles'); } // Kacheln einmalig als Start-Ansicht
-  let tab = localStorage.getItem(TKEY) || 'Aktiv';
+  if (!localStorage.getItem('ub.board.alle')) { localStorage.setItem('ub.board.alle', '1'); localStorage.setItem(TKEY, 'Alle'); }
+  let tab = localStorage.getItem(TKEY) || 'Alle';
   let area = localStorage.getItem('ub.board.area') || ''; // '' = alle, '-' = ohne Bereich
   const PRANK = { hoch: 0, mittel: 1, nebenbei: 2 };
   let view = localStorage.getItem(VKEY) || 'tiles', sort = localStorage.getItem(SKEY) || 'prio', q = '', showDone = false;
@@ -27,6 +29,8 @@
   }
   const fresh = (d) => (d == null ? 'old' : d <= 3 ? 'hot' : d <= 14 ? 'warm' : 'old');
 
+  // Status/Priorität/Symbol geändert → Bibliothek neu laden, falls offen
+  document.addEventListener('ordo-meta', () => { if (document.querySelector('#note .boardwrap')) show(); });
   async function show() {
     window.UBNav?.enter('projects', () => show());
     const w = api().begin('projects', 'Projekte');
@@ -288,10 +292,11 @@
   const ideasShown = () => (area ? [] : B.ideas.filter((x) => !q || squash(x.title).includes(squash(q))));
   const areas = () => B.areas || [];
   const itemsOf = (name) => areas().flatMap((a) => a.items.filter((i) => i.project && i.name === name).map((i) => ({ area: a.name, ...i })));
-  const prioOf = (name) => itemsOf(name).map((i) => i.prio).sort((a, b) => PRANK[a] - PRANK[b])[0] || null;
+  const prioOf = (name) => window.OrdoMeta?.prio(name) || itemsOf(name).map((i) => i.prio).sort((a, b) => PRANK[a] - PRANK[b])[0] || null; // R10: eigene Priorität zuerst
   const inArea = (name) => !area || (area === '-' ? !itemsOf(name).length : itemsOf(name).some((i) => i.area === area));
   function namesIn(col) {
-    const list = visible(B.order.find(([c]) => c === col)?.[1] || []).filter(inArea);
+    const raw = col === 'Alle' ? B.order.flatMap(([, v]) => v) : B.order.find(([c]) => c === col)?.[1] || [];
+    const list = visible(raw).filter(inArea);
     return sort === 'prio' ? list.map((n, i) => [n, i]).sort((a, b) => (PRANK[prioOf(a[0])] ?? 3) - (PRANK[prioOf(b[0])] ?? 3) || a[1] - b[1]).map((x) => x[0]) : list;
   }
   function areaBar(body) {
@@ -332,7 +337,7 @@
   function rTiles(body) {
     areaBar(body);
     const tabs = el('div', 'btabs');
-    for (const [col, label] of TABS) {
+    for (const [col, label] of TABS_ALL) {
       const n = namesIn(col).length + (col === 'Idee' ? ideasShown().length : 0);
       const b = el('button', col === tab ? 'on' : '');
       b.style.setProperty('--cc', COLC[col]);
@@ -358,21 +363,16 @@
   function tile(name) {
     const t = card(name, true); // kein Ziehen: Klick öffnet, Status per Auswahl
     t.classList.add('tile');
-    const its = itemsOf(name), pr = prioOf(name);
-    if (pr) { const b = el('span', 'bprio p-' + pr, pr); b.title = 'Wichtigkeit (in Hub/BEREICHE.md)'; t.querySelector('.bct').append(b); }
+    const its = itemsOf(name);
     const meta = el('div', 'bmeta');
     if (!area) for (const a of [...new Set(its.map((i) => i.area))]) meta.append(el('span', 'btag', a));
     const withs = [...new Set(its.flatMap((i) => i.with))];
     if (withs.length) meta.append(el('span', 'bwith', '↔ ' + withs.join(', ')));
     if (meta.children.length) t.querySelector('.bct').after(meta);
     t.addEventListener('click', () => api().showProject(name));
-    const mv = el('select', 'bmove');
-    mv.title = 'Status ändern';
-    for (const [col, label] of TABS) { const o = el('option', null, label === 'Ideen' ? 'Idee' : label); o.value = col; mv.append(o); }
-    mv.value = proj(name).column;
-    mv.addEventListener('click', (e) => e.stopPropagation());
-    mv.addEventListener('change', () => { place(name, mv.value, null); api().toast(`${name} → ${mv.value}`); });
-    t.querySelector('.bfoot').append(el('span', 'spacer'), mv);
+    // R7/R8/R10/R12: Status, Priorität und ☆ direkt an der Karte
+    if (window.OrdoMeta) t.append(window.OrdoMeta.chips(name));
+    else { const mv = el('select', 'bmove'); for (const [col, label] of TABS) { const o = el('option', null, label === 'Ideen' ? 'Idee' : label); o.value = col; mv.append(o); } mv.value = proj(name).column; mv.addEventListener('click', (e) => e.stopPropagation()); mv.addEventListener('change', () => place(name, mv.value, null)); t.querySelector('.bfoot').append(el('span', 'spacer'), mv); }
     return t;
   }
   function ideaTile(idea, grid) {

@@ -1266,6 +1266,43 @@ fn toggle_task(rel: String, line: usize, raw: String, done: bool, date: String) 
     Ok((Task { line, raw: new_raw, text, done, indent, section: String::new() }, status))
 }
 
+// R15 (Rami 21.12.2026): ⭐ an einer offenen Aufgabe setzen/entfernen → „Todos im Fokus“
+fn star_line(raw: &str, on: bool) -> Option<String> {
+    let (_, done, _) = parse_task(raw)?;
+    if done {
+        return None;
+    }
+    let star = '\u{2B50}';
+    let had = raw.contains(star);
+    if on == had {
+        return Some(raw.to_string());
+    }
+    if on {
+        return Some(format!("{} {}", raw.trim_end(), star));
+    }
+    let cleaned = raw
+        .replace(&format!(" {}\u{FE0F}", star), "")
+        .replace(&format!(" {}", star), "")
+        .replace(star, "");
+    Some(cleaned.trim_end().to_string())
+}
+
+#[tauri::command]
+fn star_task(rel: String, line: usize, raw: String, on: bool) -> Result<Task, String> {
+    let root = vault_root()?;
+    let p = safe_path(&root, &rel)?;
+    if p.extension().map(|e| e != "md").unwrap_or(true) {
+        return Err("Nur Markdown-Dateien".into());
+    }
+    let src = fs::read_to_string(&p).map_err(|e| e.to_string())?;
+    let new_raw = star_line(&raw, on).ok_or("Nur offene Aufgaben bekommen einen Stern")?;
+    let updated = replace_line(&src, line, &raw, &new_raw)?;
+    write_atomic(&p, &updated)?;
+    let _ = refresh_overview(&root);
+    let (indent, done, text) = parse_task(&new_raw).ok_or("Interner Fehler")?;
+    Ok(Task { line, raw: new_raw, text, done, indent, section: String::new() })
+}
+
 #[derive(Serialize)]
 struct ProjectInfo {
     name: String,
@@ -2601,6 +2638,10 @@ struct BoardProject {
     activity: Vec<u32>,
     mindmap: bool,
     sources: usize,
+    /// R9: Status laut Projektdateien (PROJECT-INDEX, README) – zum Abgleich mit der gewählten Spalte
+    hint: String,
+    /// true = Spalte steht ausdrücklich in PROJEKT-BOARD.md (nicht geraten)
+    placed: bool,
 }
 
 #[derive(Serialize)]
@@ -2831,11 +2872,14 @@ fn board_in(root: &Path) -> Board {
     for n in &names {
         let dir = root.join(&lay(&root).projects).join(n);
         let (activity, last_days) = project_activity(&dir, n, &log, today);
+        let readme = main_note(root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
+        let hint = suggest_column(&index, &readme, n, false, &lay(&root).projects).to_string();
+        let placed = saved_src.is_some() && order.iter().any(|(_, v)| v.contains(n));
         let column = match order.iter().find(|(_, v)| v.contains(n)) {
             Some((c, _)) => c.clone(),
             None => {
                 let recent = last_days.map(|d| d <= 14).unwrap_or(false);
-                let c = suggest_column(&index, &main_note(root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default(), n, recent, &lay(&root).projects).to_string();
+                let c = suggest_column(&index, &readme, n, recent, &lay(&root).projects).to_string();
                 if let Some((_, v)) = order.iter_mut().find(|(k, _)| *k == c) {
                     v.push(n.clone());
                 }
@@ -2843,7 +2887,7 @@ fn board_in(root: &Path) -> Board {
             }
         };
         let sources = fs::read_to_string(dir.join("QUELLEN.md")).map(|s| s.lines().filter(|l| l.starts_with("- ")).count()).unwrap_or(0);
-        projects.push(BoardProject { name: n.clone(), column, last_days, activity, mindmap: dir.join("MINDMAP.md").exists(), sources });
+        projects.push(BoardProject { name: n.clone(), column, last_days, activity, mindmap: dir.join("MINDMAP.md").exists(), sources, hint, placed });
     }
     let ideas = md_names(&root.join(&lay(&root).mindmaps()))
         .into_iter()
@@ -2940,6 +2984,10 @@ fn vista_layout_path(root: &Path, scope: &str) -> Result<PathBuf, String> {
         "Fokus".to_string()
     } else if scope == "arten" {
         "Projektarten".to_string()
+    } else if scope == "meta" {
+        "Projekt-Meta".to_string() // R6/R10: Symbol, Farbe, Priorität je Projekt
+    } else if scope == "pflege" {
+        "Pflege".to_string() // R11: Stand des Pflege-Checks
     } else {
         let name = scope.strip_prefix("project:").ok_or("Unbekannter Bereich")?;
         if !project_ok(root, name) {
@@ -3063,6 +3111,31 @@ fn kinds_check(data: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// R6/R10 (Rami 21.12.2026): {"<Projekt>": {"prio":"hoch|mittel|nebenbei","icon":"<Kennung>","color":"#rrggbb"}}
+fn meta_check(data: &str) -> Result<(), String> {
+    let v: serde_json::Value = serde_json::from_str(data).map_err(|_| "Projektangaben sind kein gültiges JSON")?;
+    let map = v.as_object().filter(|m| m.len() <= 500).ok_or("Projektangaben müssen eine Zuordnung mit höchstens 500 Projekten sein")?;
+    for (name, e) in map {
+        let e = e.as_object().ok_or("Ungültige Projektangabe")?;
+        let ok = valid_project_name(name)
+            && e.keys().all(|k| ["prio", "icon", "color"].contains(&k.as_str()))
+            && e.get("prio").map_or(true, |x| x.as_str().is_some_and(|s| ["hoch", "mittel", "nebenbei"].contains(&s)))
+            && e.get("icon").map_or(true, |x| x.as_str().is_some_and(|s| s.len() <= 24 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')))
+            && e.get("color").map_or(true, |x| x.as_str().is_some_and(|s| s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())));
+        if !ok {
+            return Err("Ungültige Projektangabe".into());
+        }
+    }
+    Ok(())
+}
+
+/// R11: Pflege-Check-Stand – kleine Zuordnung aus Zahlen/kurzen Texten (zuletzt erledigt, übersprungen …)
+fn pflege_check(data: &str) -> Result<(), String> {
+    let v: serde_json::Value = serde_json::from_str(data).map_err(|_| "Pflege-Stand ist kein gültiges JSON")?;
+    let map = v.as_object().filter(|m| m.len() <= 20).ok_or("Pflege-Stand muss eine kleine Zuordnung sein")?;
+    if map.values().all(|x| x.is_number() || x.as_str().is_some_and(|s| s.len() <= 40)) { Ok(()) } else { Err("Ungültiger Pflege-Stand".into()) }
+}
+
 #[tauri::command(async)]
 fn vista_layout_save(scope: String, data: String) -> Result<(), String> {
     let p = vista_layout_path(&vault_root()?, &scope)?;
@@ -3070,6 +3143,10 @@ fn vista_layout_save(scope: String, data: String) -> Result<(), String> {
         focus_check(&data)?;
     } else if scope == "arten" {
         kinds_check(&data)?;
+    } else if scope == "meta" {
+        meta_check(&data)?;
+    } else if scope == "pflege" {
+        pflege_check(&data)?;
     } else {
         hub_check(&data)?;
     }
@@ -4618,7 +4695,7 @@ fn main() {
             ki_installed,
             npm_installed,
             vault_info, tree, open_note, resolve, search, graph, backlinks,
-            tasks, toggle_task, projects, ideas, idea_to_project, new_task, new_idea, new_project,
+            tasks, toggle_task, star_task, projects, ideas, idea_to_project, new_task, new_idea, new_project,
             orders, add_order, set_order, run_order,
             setup_info, setup_vault, setup_prompts, setup_check, rules_update, personal, open_link, update_check, update_install, layout_info, home, capture,
             idea_mindmap, project_mindmap, mindmap_load, mindmap_save, mindmap_ai, mindmap_to_project,
@@ -5510,6 +5587,16 @@ Text
         assert_eq!(affirmation_of("", 3), None);
         let g = "# Meine Ziele\n\nKopie am 2026 aus dem alten Vault.\n\nAuswandern\n\nFrei leben\n";
         assert_eq!(goals_of(g), vec!["Auswandern", "Frei leben"]);
+        // R6/R10/R11: Projektangaben und Pflege-Stand
+        assert!(meta_check(r##"{"Ordo":{"prio":"hoch","icon":"code","color":"#10644f"}}"##).is_ok());
+        assert!(meta_check(r#"{"Ordo":{"prio":"dringend"}}"#).is_err());
+        assert!(meta_check(r#"{"../x":{"prio":"hoch"}}"#).is_err());
+        assert!(meta_check(r#"{"Ordo":{"icon":"<svg>"}}"#).is_err());
+        assert!(pflege_check(r#"{"done":1766300000,"skips":2}"#).is_ok());
+        assert!(pflege_check(r#"{"x":{"y":1}}"#).is_err());
+        assert_eq!(star_line("- [ ] Zahnarzt", true).as_deref(), Some("- [ ] Zahnarzt \u{2B50}"));
+        assert_eq!(star_line("- [ ] Zahnarzt \u{2B50}", false).as_deref(), Some("- [ ] Zahnarzt"));
+        assert_eq!(star_line("- [x] fertig", true), None);
         assert_eq!(goals_of("# Z\n## Ziele\n- A\n- B\n## Rest\n- C\n"), vec!["A", "B"]);
     }
 

@@ -853,3 +853,122 @@ html body.insetup .tourcard{display:none!important}
 .ordoEmpty{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:8px 0 14px;padding:16px 18px;border-radius:16px;background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent)}
 .ordoEmpty b{font-size:15px}
 .ordoEmpty span{flex:1 1 320px;color:var(--vista-sub);font-size:14px}
+
+/* ---------- Wunschrunde 1 (Rami 21.12.2026) ---------- */
+/* R5: Start scrollt nie als Seite; lange Kästen scrollen innen. Aufbau: Affirmation · links Pending + Todos im Fokus · rechts Projekte im Fokus */
+body.vistaHome #view{overflow:hidden}
+body.vistaHome #note{height:100%;display:flex;flex-direction:column;padding-bottom:18px;box-sizing:border-box}
+body.vistaHome #note>.panel,body.vistaHome #note .dashwrap,body.vistaHome #note .dash{flex:1;min-height:0;display:flex;flex-direction:column}
+body.vistaHome #note .dash>section.w{flex:none}
+body.vistaHome #note .dash>section.w:has(.today){flex:1;min-height:0;display:flex;flex-direction:column;margin:0}
+body.vistaHome #note .dash>section.w:has(.today) :is(.wi,.wb){flex:1;min-height:0;display:flex;flex-direction:column}
+body.vistaHome #note .today{flex:1;min-height:0;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:14px 18px}
+body.vistaHome #note .today>.tleft{grid-column:1;grid-row:1/3;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+body.vistaHome #note .today>.tleft .twait{flex:none;max-height:45%;overflow:auto}
+body.vistaHome #note .today>.tleft .tscroll{flex:1;min-height:0;overflow:auto;padding-right:4px}
+body.vistaHome #note .today>.vtools{grid-column:2;grid-row:1;justify-self:end;align-self:start;margin:0}
+body.vistaHome #note .today>.vshelf{grid-column:1/-1}
+body.vistaHome #note .today>.vgrid{grid-column:2;grid-row:2;min-height:0;overflow:auto;display:block}
+body.vistaHome #note .today>.vgrid .focusPane{height:auto}
+body.vistaHome #note .focusMany .fGrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.focusMany .fMore{display:block;margin:12px 0 2px auto;font:inherit;font-size:12.5px;border-radius:999px;border:1px solid var(--vista-edge);background:#ffffff1c;color:inherit;padding:5px 12px;cursor:pointer}
+.focusMany .fMore:hover{background:#ffffff33}
+@media (max-width:1100px){body.vistaHome #note .today{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}body.vistaHome #note .today>.tleft{grid-row:1;max-height:48vh}body.vistaHome #note .today>.vtools{grid-column:1;grid-row:2}body.vistaHome #note .today>.vgrid{grid-column:1;grid-row:3}}
+/* R22–R25: Leiste schlank */
+#rail .railOff{display:none!important}
+#settingsBtn{position:relative}
+#settingsBtn .cnt.warn:not(:empty){background:#d9443a;color:#fff}
+.osheet .orow.obad{box-shadow:inset 3px 0 0 #d9443a}
+.osheet .orow.onew{box-shadow:inset 3px 0 0 #e8963a;background:#e8963a14}
+#side header .vaultSeg{display:inline-flex;gap:2px;margin-left:10px;padding:2px;border-radius:999px;background:#ffffff14;border:1px solid var(--vista-edge,#ffffff22)}
+#side header .vaultSeg button{font:inherit;font-size:12px;border:0;border-radius:999px;padding:3px 10px;background:none;color:inherit;cursor:pointer;opacity:.75}
+#side header .vaultSeg button.on{background:#ffffff2e;opacity:1}
+/* R23: Vault-Leiste neben der beschrifteten Leiste, nicht darunter */
+@media (min-width:781px){html body.newui.railLabels:not(.railmini) #side{left:218px}}
+#graphView .vaultBack{position:absolute;left:18px;bottom:44px;z-index:5;font:inherit;font-size:12.5px;border-radius:999px;border:1px solid var(--vista-edge,#ffffff33);background:#ffffff1f;color:#fff;padding:5px 12px;cursor:pointer}
+#graphView .vaultBack:hover{background:#ffffff38}
+/* R21: Terminal schwebt (überdeckt statt zu quetschen) und dockt an */
+html body.newui #tdock.dm-right,html body.newui #tdock.dm-bottom,html body.newui #tdock.dm-full{position:fixed;z-index:60;border:1px solid var(--vista-edge);border-radius:22px;box-shadow:0 25px 85px #07171d60;overflow:hidden;max-width:none}
+html body.newui #tdock.dm-right{top:96px;right:16px;bottom:16px;min-width:360px;max-width:60vw}
+html body.newui #tdock.dm-bottom{left:232px;right:16px;bottom:16px;height:42vh!important;width:auto!important}
+html body.newui #tdock.dm-full{top:96px;left:232px;right:16px;bottom:16px;width:auto!important}
+html body.newui.railmini #tdock:is(.dm-bottom,.dm-full),html body.newui:not(.railLabels) #tdock:is(.dm-bottom,.dm-full){left:96px}
+html body.newui #tdock:is(.dm-bottom,.dm-full) .tdres{display:none}
+html body.newui #tdock:is(.dm-right,.dm-bottom) .tdside{display:none}
+#tdock .tdmodes{display:inline-flex;gap:2px}
+#tdock .tdmodes .btn{min-width:30px;padding-inline:8px}
+#tdock .tdmodes .btn.on{background:#ffffff2e}
+/* R14: Eingang am Brief-Symbol */
+.eingang{position:fixed;z-index:70;width:min(440px,92vw);max-height:70vh;overflow:auto;padding:16px 16px 14px;border-radius:22px;background:var(--vista-glass,#1b2b30ee);backdrop-filter:var(--vista-lens,blur(18px));border:1px solid var(--vista-edge,#ffffff2a);box-shadow:0 25px 85px #07171d60;color:var(--vista-ink,#fff);display:flex;flex-direction:column;gap:10px}
+.eingang .egHead{display:flex;align-items:center;justify-content:space-between}
+.eingang h3{margin:0;font-size:17px}
+.eingang .egX{border:0;background:none;color:inherit;font-size:20px;cursor:pointer;opacity:.7}
+.eingang .egIn{width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:14px;border-radius:14px;border:1px solid var(--vista-edge,#ffffff2a);background:#00000022;color:inherit;padding:10px 12px}
+.eingang .egHint{font-size:12px;opacity:.65;margin-top:-4px}
+.eingang .egLab{font-size:12px;font-weight:600;opacity:.75;margin:4px 0}
+.eingang .egEmpty{margin:6px 0 0;opacity:.7;font-size:13.5px}
+.eingang .egItems{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.eingang .egItem{display:flex;gap:8px;font-size:13.5px;padding:7px 10px;border-radius:12px;background:#ffffff12}
+.eingang .egDate{opacity:.6;flex:none;font-size:12px;padding-top:1px}
+#inboxBtn.on{outline:2px solid #ffffff55}
+/* R6/R8/R10/R12: Projektangaben */
+.crest.crestTxt{font:700 15px/1 var(--vista-face,inherit);color:#fff;letter-spacing:-.02em}
+.phead .crest,.bcard .crest{cursor:pointer}
+.metaChips{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bcard .metaChips{margin-top:8px}
+.metaChip{font:inherit;font-size:12px;border-radius:999px;border:1px solid var(--vista-edge,#ffffff2a);background:#ffffff14;color:inherit;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.metaChip:hover{background:#ffffff2a}
+.metaChip.st-Aktiv{box-shadow:inset 3px 0 0 #3fbf8f}.metaChip.st-Pausiert{box-shadow:inset 3px 0 0 #9aa4a8}.metaChip.st-Fertig{box-shadow:inset 3px 0 0 #378add}.metaChip.st-Idee{box-shadow:inset 3px 0 0 #e8963a}
+.metaChip.pr-hoch{background:#d9443a33;border-color:#d9443a88}.metaChip.pr-mittel{background:#e8963a26}.metaChip.pr-nebenbei{opacity:.8}.metaChip.pr-leer{opacity:.6;border-style:dashed}
+.metaChip.star{font-size:14px;padding:1px 8px}.metaChip.star.on{color:#f2c14e}
+.metaChip.hint{border-color:#e8963a99;background:#e8963a1f}
+.metaMenu{position:fixed;z-index:90;display:flex;flex-direction:column;min-width:150px;padding:6px;border-radius:14px;background:var(--vista-glass,#1b2b30f2);backdrop-filter:var(--vista-lens,blur(18px));border:1px solid var(--vista-edge,#ffffff2a);box-shadow:0 18px 50px #0006;color:var(--vista-ink,#fff)}
+.metaMenu button{font:inherit;font-size:13.5px;text-align:left;border:0;background:none;color:inherit;padding:7px 10px;border-radius:9px;cursor:pointer}
+.metaMenu button:hover,.metaMenu button.on{background:#ffffff1f}
+.metaDlg .metaPrev{display:flex;align-items:center;gap:12px;font-weight:600;margin-bottom:6px}
+.metaDlg .metaIcons{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.metaDlg .metaIcon{height:44px;border-radius:12px;border:1px solid var(--vista-edge,#ffffff2a);background:#ffffff10;color:inherit;cursor:pointer;font-weight:700}
+.metaDlg .metaIcon.on,.metaDlg .metaCol.on{outline:2px solid var(--accent,#3fbf8f);outline-offset:2px}
+.metaDlg .metaCols{display:flex;flex-wrap:wrap;gap:8px}
+.metaDlg .metaCol{width:34px;height:34px;border-radius:50%;border:1px solid #ffffff44;cursor:pointer}
+.metaDlg .metaCol.auto{width:auto;border-radius:999px;padding:0 12px;background:#ffffff14;color:inherit;font:inherit;font-size:12.5px}
+/* R5: auch die Projektbibliothek scrollt nicht als Seite – nur die Kacheln. Seitentitel kleiner (mehr Platz) */
+html body.newui #note .vpage h2{font-size:clamp(28px,2.6vw,44px)!important}
+html body.newui #note .vpage{margin-bottom:12px}
+body.newui:has(#note>.boardwrap) #view{overflow:hidden}
+body.newui #note:has(>.boardwrap){height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:16px}
+body.newui #note>.boardwrap{flex:1;min-height:0;display:flex;flex-direction:column}
+body.newui #note>.boardwrap>.bbody{flex:1;min-height:0;display:flex;flex-direction:column}
+body.newui #note>.boardwrap>.bbody>.btiles{flex:1;min-height:0;overflow:auto;align-content:start;padding:2px 4px 8px 2px}
+body.newui #note>.boardwrap>.bbody>.btiles{grid-auto-rows:max-content!important;grid-template-rows:none!important}body.newui #note>.boardwrap>.bbody>.btiles>*{flex:none}
+.isecmark{display:inline-block;margin-top:8px;font-size:11px;opacity:.6;border:1px solid currentColor;border-radius:999px;padding:1px 8px;align-self:flex-start}
+/* R15/R17/R18: Todos-Seite – zwei Spalten, innen scrollend */
+body.newui:has(#note>.todopage) #view{overflow:hidden}
+body.newui #note:has(>.todopage){height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:16px}
+#note>.todopage{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.todopage .tdquick{margin:0}
+.todopage .tdpills{display:flex;flex-wrap:wrap;gap:6px}
+.todopage .tdcols{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.todopage .tdcol{min-height:0;display:flex;flex-direction:column;border-radius:22px;padding:14px 16px;background:var(--vista-glass,#0e1d22cc);border:1px solid var(--vista-edge,#ffffff22)}
+.todopage .tdcolhead,.todopage .tdcol .vtasks>.vrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.todopage .tdcolhead h3,.todopage .tdcol h3{margin:0;font-size:18px}
+.todopage .tdscroll{flex:1;min-height:0;overflow:auto;padding-right:4px}
+.todopage .tdsec summary{cursor:pointer;display:flex;gap:8px;align-items:center;font-weight:600;padding:8px 2px;list-style:none}
+.todopage .tdsec summary::before{content:'›';display:inline-block;transition:transform .15s;opacity:.7}
+.todopage .tdsec[open] summary::before{transform:rotate(90deg)}
+.todopage .tdsec summary b{font-weight:500;opacity:.55;font-size:12px}
+.task .tstar{margin-left:auto;border:0;background:none;color:inherit;opacity:.35;cursor:pointer;font-size:15px;padding:0 4px}
+.task:hover .tstar,.task .tstar.on{opacity:1}.task .tstar.on{color:#f2c14e}
+@media(max-width:1000px){.todopage .tdcols{grid-template-columns:1fr}}
+/* R19: Mindmap – Werkzeuge nur beim Drüberfahren, Hilfe hinter „?“ */
+.mmvp .mmhelp{display:none}
+.mmvp.showhelp .mmhelp{display:block;left:50%;right:auto;bottom:auto;top:14px;transform:translateX(-50%);max-width:min(720px,90%);text-align:center;padding:8px 14px;border-radius:12px;background:var(--vista-glass,#0e1d22ee);border:1px solid var(--vista-edge,#ffffff22);color:var(--vista-ink,#fff);font-size:12.5px;z-index:6}
+.mmvp .mmbar{bottom:18px;transition:opacity .15s}
+.mmvp:not(:hover) .mmbar{opacity:0;pointer-events:none}
+.mmhead .mmq{min-width:36px;font-weight:700}
+/* R11: Pflege-Check auf Start */
+.today .pflege{flex:none;margin-bottom:12px;padding:12px 14px;border-radius:18px;background:#e8963a1a;border:1px solid #e8963a66}
+.pflege .pfhead{display:flex;gap:10px;align-items:baseline}
+.pflege .pflist summary{cursor:pointer;font-size:13px;opacity:.8;margin:6px 0}
+.pflege .pfitem{font-size:13px;padding:2px 0}
+.pflege .pfrow{display:flex;gap:8px;margin-top:8px}

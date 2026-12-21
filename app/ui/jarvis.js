@@ -64,9 +64,12 @@
     J.log.length = Math.min(J.log.length, 5);
     J.view = 'answer';
   }
-  function checkup(manual) {
+  function checkup(manual, quiet) {
     J.ran = true;
-    return work('Check-up läuft …', async () => {
+    if (quiet) { // stündlich: ohne Anzeige, Start nur neu zeichnen, wenn er offen ist und niemand tippt
+      return invoke('checkup').then((r) => { J.sync = r.sync; const a = document.activeElement; if (document.querySelector('#note .dashwrap') && !a?.matches?.('input,textarea')) ctx.refresh(); }).catch(() => {});
+    }
+    return work(manual ? 'Check-up läuft …' : '', async () => {
       const r = await invoke('checkup');
       J.sync = r.sync;
       if (manual) api().toast(r.msg);
@@ -93,25 +96,20 @@
   function render(b, c) {
     ctx = c;
     // Beim Start den Check-up frisch erzeugen (wie früher der Bot morgens)
-    if (!J.ran) setTimeout(() => checkup(false), 300); // einmal je Programmstart: Check-up frisch + Sync-Stand
+    if (!J.ran) { setTimeout(() => checkup(false), 300); setInterval(() => checkup(false, true), 3600000); } // R1: beim Start + jede Stunde, unsichtbar
     draw(b);
   }
 
   function draw(b) {
     const c = ctx.D.c, today = api().today();
     const box = el('div', 'jv');
-    // Kopf: Gruß, Datum, Status
+    // R1/R4 (Rami 21.12.): kein Gruß, kein Datum, keine Pillen, keine Check-up-Zeile – Check-up läuft still im Hintergrund
     const top = el('div', 'jvtop');
     const g = el('div', 'jvgreet');
     g.append(document.createTextNode(ctx.greet + ', '), el('em', null, ctx.D.home.owner), document.createTextNode('.'));
     top.append(g, el('span', 'jvdate', new Date().toLocaleDateString(window.UBLang?.lang === 'en' ? 'en-US' : 'de-DE', { weekday: 'long', day: 'numeric', month: 'long' })), el('span', 'spacer'));
     const pill = (text, cls, fn, title) => { const x = el(fn ? 'button' : 'span', 'jvpill ' + cls, text); if (fn) x.addEventListener('click', fn); if (title) x.title = title; top.append(x); };
-    const overdue = (c.important || []).filter((t) => t.due && t.due < today).length;
-    if (overdue) pill(`${overdue} überfällig`, 'bad');
-    const warn = (c.warnings || []).length;
-    if (warn) pill(`${warn} Hinweise`, '', () => { J.view = 'warn'; redraw(); }, 'Hinweise vom Tages-Check');
-    top.append(syncInfo());
-    box.append(top);
+    void top;
 
     // Ordo: Befehle laufen über das Suchfeld oben; hier nur Affirmation, Ziele und Antworten
     if (J.busy) box.append(el('div', 'jvbusy', J.busy));
@@ -119,7 +117,7 @@
     const affOn = localStorage.getItem('ub.aff') !== '0', goalsOn = localStorage.getItem('ub.goals') !== '0';
     const aff = affOn ? (P.affirmation || c.affirmation) : '';
     if (aff) box.append(el('div', 'jvaff', '„' + aff + '“'));
-    if (goalsOn && P.goals?.length) {
+    if (false && goalsOn && P.goals?.length) { // R2: Ziel-Pillen entfallen
       const g = el('div', 'jvgoals');
       g.append(el('span', 'jvglab', 'Ziele'));
       for (const x of P.goals) {
