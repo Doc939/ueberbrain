@@ -125,7 +125,12 @@ function shrink(file){return new Promise((ok,fail)=>{const img=new Image();img.o
 function openLook(){
  const d=document.createElement('dialog');d.className='vd vlook';const inner=node('div','vdin');
  const head=node('div','vrow');const close=node('button','vi','×');close.title='Schließen';close.setAttribute('aria-label','Schließen');close.onclick=()=>d.close();
- head.append(node('h2','','Aussehen'),close);d.append(head,inner);
+ const help=window.OrdoHelp?.button(()=>({title:'Aussehen',place:'Aussehen (Hintergrund, Oberfläche, Farbpalette, hell/dunkel)',
+  about:'Wählbar: scene = '+Object.entries(SCENES).filter(([k])=>k!=='eigen'||localStorage.getItem(CUSTOM)).map(([k,[l]])=>k+' ('+l+')').join(', ')+'; surface = '+Object.entries(SURFACES).map(([k,[l,dsc]])=>k+' ('+l+': '+dsc+')').join(', ')+'; palette = '+Object.entries(PALETTES).map(([k,[l]])=>k+' ('+l+')').join(', ')+'; mode = auto (wie Gerät), hell, dunkel.',
+  context:JSON.stringify({...look(),mode:window.UBHome?.getMode?.()||'auto'}),
+  format:'Nur ein JSON-Objekt, z. B. {"scene":"ozean","surface":"glas","palette":"ozean","mode":"dunkel"}. Nur die Werte aus der Liste.',
+  apply:t=>{const v=JSON.parse(t.replace(/^[^{]*/,'').replace(/[^}]*$/,''));const part={};if(SCENES[v.scene])part.scene=v.scene;if(SURFACES[v.surface])part.surface=v.surface;if(PALETTES[v.palette])part.palette=v.palette;if(!Object.keys(part).length&&!v.mode)throw new Error('Kein gültiger Vorschlag');setLook(part);if(['auto','hell','dunkel'].includes(v.mode))window.UBHome?.setMode?.(v.mode);if(d.open)draw();return 'Aussehen übernommen'}}),'vb');
+ head.append(node('h2','','Aussehen'),...(help?[help]:[]),close);d.append(head,inner);
  const tile=(label,bg,on,pick)=>{const b=node('button','vltile');b.type='button';b.setAttribute('aria-pressed',String(on));const i=node('i','');i.style.background=bg;b.append(i,document.createTextNode(label));b.onclick=pick;return b};
  const draw=()=>{
   inner.replaceChildren();const l=look();
@@ -169,26 +174,66 @@ const data=n=>allProjects.find(x=>x.name===n);
 const number=p=>Math.round(100*p.done/Math.max(1,p.done+p.open));
 const open=n=>{window.UBPanels.api.setProjects(allProjects);window.UBPanels.api.showProject(n)};
 const FOCUS='ordo.vista.focus';
-// W17: WORKFLOW.md anlegen/bearbeiten und starten
+// W17/W20: Workflow als Schrittliste (Datei bleibt WORKFLOW.md); W21: ✦ Mit KI anpassen
 const WF_TPL=n=>'# Workflow · '+n+'\n\nWas soll passieren, wenn du in Ordo auf ▶ Workflow drückst? Schreib den Ablauf in Schritten.\n\nKI: Claude\n\n## Ablauf\n1. \n\n## Ergebnis\n- Wohin kommt das Ergebnis, was soll am Ende gemeldet werden?\n\n## Regeln\n- Vor dem Löschen, Veröffentlichen oder Bezahlen immer nachfragen.\n';
+const WF_HINT='- Wohin kommt das Ergebnis, was soll am Ende gemeldet werden?';
+function wfParse(src){
+ const o={intro:'',ki:'Claude',steps:[],result:'',rules:[],extra:''};
+ const parts=String(src).replace(/\r/g,'').split(/^##\s+/m);
+ const top=parts.shift().replace(/^#[^\n]*\n?/,'');
+ o.ki=(top.match(/^KI:\s*(Claude|Codex|Gemini)\b/im)||[])[1]||'Claude';
+ o.intro=top.replace(/^KI:.*$/im,'').trim();
+ for(const p of parts){
+  const nl=p.indexOf('\n'),head=(nl<0?p:p.slice(0,nl)).trim(),body=nl<0?'':p.slice(nl+1).trim();
+  if(/^ablauf/i.test(head))o.steps=body.split('\n').map(l=>l.replace(/^\s*(\d+[.)]|[-*])\s*/,'').trim()).filter(Boolean);
+  else if(/^ergebnis/i.test(head))o.result=body===WF_HINT?'':body.replace(/^\s*[-*]\s*/gm,'').trim();
+  else if(/^regeln/i.test(head))o.rules=body.split('\n').map(l=>l.replace(/^\s*[-*]\s*/,'').trim()).filter(Boolean);
+  else o.extra+='## '+p.trimEnd()+'\n\n';
+ }
+ return o;
+}
+function wfText(name,o){
+ const steps=o.steps.map(s=>s.trim()).filter(Boolean);
+ return '# Workflow · '+name+'\n\n'+(o.intro?o.intro+'\n\n':'')+'KI: '+o.ki+'\n\n## Ablauf\n'+(steps.length?steps.map((s,i)=>(i+1)+'. '+s.replace(/\n+/g,' ')).join('\n'):'1. ')+'\n\n## Ergebnis\n'+(o.result.trim()?o.result.trim().split('\n').map(l=>'- '+l.trim()).filter(l=>l!=='- ').join('\n'):WF_HINT)+'\n\n## Regeln\n'+o.rules.map(r=>'- '+r).join('\n')+'\n'+(o.extra?'\n'+o.extra.trimEnd()+'\n':'');
+}
 async function workflow(name,start){
  const invoke=window.__TAURI__.core.invoke;
  try{
   const rel=await invoke('hub_note',{name,file:'WORKFLOW.md',tpl:WF_TPL(name)});
   const [src,stamp]=await invoke('note_source',{rel});
-  const ki=(src.match(/^KI:\s*(Claude|Codex|Gemini)\b/im)||[])[1]||'Claude';
-  const filled=/##\s*Ablauf[\s\S]*?^\s*(\d+\.|[-*])\s*\S/m.test(src.split(/##\s*Ergebnis/)[0]);
-  if(start&&filled){await window.UBTerminal?.runIn?.(name,'Workflow für das Projekt „'+name+'“ (Ordo-Knopf ▶): Lies WORKFLOW.md in diesem Ordner und führe den Ablauf Schritt für Schritt aus. Halte dich an die Regeln dort. Wenn du etwas brauchst oder unsicher bist, frag mich und warte. Am Ende: kurzes Ergebnis in 2–3 Sätzen.',ki);return ki}
+  const o=wfParse(src);
+  if(start&&o.steps.some(s=>s.trim())){await window.UBTerminal?.runIn?.(name,'Workflow für das Projekt „'+name+'“ (Ordo-Knopf ▶): Lies WORKFLOW.md in diesem Ordner und führe den Ablauf Schritt für Schritt aus. Halte dich an die Regeln dort. Wenn du etwas brauchst oder unsicher bist, frag mich und warte. Am Ende: kurzes Ergebnis in 2–3 Sätzen.',o.ki);return o.ki}
   const d=document.createElement('dialog');d.className='vd vwf';
-  const ta=document.createElement('textarea');ta.value=src;ta.rows=16;ta.spellcheck=false;
-  const head=document.createElement('h2');head.textContent='Workflow · '+name;
-  const hint=document.createElement('p');hint.textContent=start?'Beschreib zuerst den Ablauf (unter „## Ablauf“ mindestens einen Schritt). Danach startet ▶ ihn direkt.':'Ablauf in Schritten. Mit „KI: Codex“ oder „KI: Gemini“ wählst du eine andere KI.';
-  const row=document.createElement('div');row.className='vrow';
-  const mk=(t,fn,cls)=>{const b=document.createElement('button');b.type='button';b.className='vb'+(cls?' '+cls:'');b.textContent=t;b.onclick=fn;return b};
-  const saveIt=async go=>{try{await invoke('note_save',{rel,text:ta.value,stamp});d.close();if(go)workflow(name,true)}catch(e){window.UBPanels.toast(String(e),true)}};
-  row.append(mk('Speichern',()=>saveIt(false)),mk('Speichern & starten',()=>saveIt(true),'solid'),mk('Abbrechen',()=>d.close()));
-  const inner=document.createElement('div');inner.className='vdin';inner.append(head,hint,ta,row);d.append(inner);
-  document.body.append(d);d.onclose=()=>d.remove();d.showModal();ta.focus();
+  const inner=node('div','vdin'),mk=(t,fn,cls)=>{const b=document.createElement('button');b.type='button';b.className='vb'+(cls?' '+cls:'');b.textContent=t;b.onclick=fn;return b};
+  const area=(v,ph,rows=2)=>{const t=document.createElement('textarea');t.value=v;t.placeholder=ph;t.rows=rows;const fit=()=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'};t.addEventListener('input',fit);requestAnimationFrame(fit);return t};
+  const head=node('div','vrow wfhead');head.append(node('h2','','Workflow · '+name));
+  const ki=document.createElement('select');ki.className='wfki';ki.title='Welche KI den Workflow ausführt';for(const k of ['Claude','Codex','Gemini'])ki.add(new Option(k,k));ki.value=o.ki;ki.onchange=()=>o.ki=ki.value;
+  const help=window.OrdoHelp?.button(()=>({title:'Workflow · '+name,place:'Workflow-Editor für das Projekt „'+name+'“',about:'Ein Workflow ist eine Schrittliste, die eine KI auf Knopfdruck (▶ Workflow) im Projektordner abarbeitet. Hilf mir, den Ablauf zu beschreiben oder zu ändern: was die KI tun soll, wohin das Ergebnis kommt, welche Regeln gelten.',context:wfText(name,o),format:'Markdown wie im aktuellen Stand: „# Workflow · '+name+'“, eine Zeile „KI: Claude|Codex|Gemini“, dann „## Ablauf“ mit nummerierten Schritten (je ein Satz), „## Ergebnis“ mit Stichpunkten, „## Regeln“ mit Stichpunkten.',apply:t=>{const n=wfParse(t);if(!n.steps.length)throw new Error('Im Vorschlag fehlen die Schritte');Object.assign(o,{ki:n.ki,steps:n.steps,result:n.result,rules:n.rules.length?n.rules:o.rules});ki.value=o.ki;res.value=o.result;rules.value=o.rules.join('\n');draw();return 'Vorschlag eingesetzt – prüfen und speichern'}}),'vb okbtn');
+  const x=mk('×',()=>d.close(),'vi');x.title='Schließen';
+  head.append(node('span','spacer'),...(help?[help]:[]),ki,x);
+  const intro=node('p','wfintro','Schreib in Schritten, was die KI tun soll, wenn du auf ▶ Workflow drückst. Ein Schritt pro Feld, mit ⋮⋮ verschieben.');
+  const list=node('div','wfsteps'),res=area(o.result,'Wohin kommt das Ergebnis, was soll am Ende gemeldet werden?'),rules=area(o.rules.join('\n'),'Eine Regel pro Zeile, z. B. Vor dem Löschen immer nachfragen',3);
+  res.oninput=()=>o.result=res.value;rules.oninput=()=>o.rules=rules.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let drag=null;
+  const draw=()=>{
+   if(!o.steps.length)o.steps=[''];
+   list.replaceChildren();
+   o.steps.forEach((s,i)=>{
+    const r=node('div','wfstep'),h=node('span','wfgrip','⋮⋮'),n=node('b','',String(i+1)),t=area(s,i?'Nächster Schritt …':'Erster Schritt, z. B. Neue Videos im Ordner Rohmaterial sichten'),del=mk('×',()=>{o.steps.splice(i,1);draw()},'vi');
+    h.title='Ziehen zum Verschieben';del.title='Schritt entfernen';
+    t.oninput=()=>{o.steps[i]=t.value};t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();o.steps.splice(i+1,0,'');draw();list.children[i+1]?.querySelector('textarea').focus()}};
+    h.onpointerdown=()=>{r.draggable=true};r.ondragstart=e=>{drag=i;e.dataTransfer.effectAllowed='move';r.classList.add('drag')};r.ondragend=()=>{r.draggable=false;r.classList.remove('drag');drag=null};
+    r.ondragover=e=>{if(drag===null||drag===i)return;e.preventDefault();const [m]=o.steps.splice(drag,1);o.steps.splice(i,0,m);drag=i;draw();list.children[i]?.classList.add('drag')};
+    r.append(h,n,t,del);list.append(r);
+   });
+  };
+  draw();
+  const add=mk('+ Schritt',()=>{o.steps.push('');draw();list.lastChild?.querySelector('textarea').focus()});
+  const saveIt=async go=>{try{await invoke('note_save',{rel,text:wfText(name,o),stamp});d.close();if(go)workflow(name,true)}catch(e){window.UBPanels.toast(String(e),true)}};
+  const row=node('div','vrow wffoot');row.append(mk('Abbrechen',()=>d.close()),node('span','spacer'),mk('Speichern',()=>saveIt(false)),mk('Speichern & starten',()=>saveIt(true),'solid'));
+  inner.append(intro,node('h3','','Ablauf'),list,add,node('h3','','Ergebnis'),res,node('h3','','Regeln'),rules);
+  d.append(head,inner,row);
+  document.body.append(d);d.onclose=()=>d.remove();d.showModal();list.querySelector('textarea')?.focus();
  }catch(e){window.UBPanels.toast(String(e),true)}
  return null;
 }

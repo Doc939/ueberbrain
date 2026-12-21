@@ -1160,3 +1160,43 @@ body.vistaHome #note .focusMany .fCard{min-height:0}
 
 #splash .sp{transform-box:fill-box;transform-origin:center}
 #splash .spfill{position:fixed;inset:0;pointer-events:none}
+/* W21 Hilfe-Fenster „✦ Mit KI anpassen“: rechts an der Stelle */
+dialog.okhelp{position:fixed;inset:16px 16px 16px auto;margin:0;width:min(440px,94vw);height:auto;max-height:none;padding:0;border-radius:20px;border:1px solid #ffffff2e;background:#0d2125;color:#fff;box-shadow:0 24px 80px #000a;display:flex;flex-direction:column;overflow:hidden}
+dialog.okhelp:not([open]){display:none}
+dialog.okhelp::backdrop{background:#0006}
+.okhelp .okhead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #ffffff1f}
+.okhelp .okttl{flex:1;display:flex;flex-direction:column;min-width:0}
+.okhelp .okttl span{font-size:12px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.okhelp select{font:inherit;font-size:12.5px;background:#ffffff14;color:inherit;border:1px solid #ffffff2e;border-radius:10px;padding:4px 8px}
+.okhelp select option{color:#111}
+.okhelp .okchat{flex:1;min-height:0;display:flex;flex-direction:column}
+.okhelp .okchat .tdchat{position:static;inset:auto;flex:1;min-height:0;display:flex;flex-direction:column;background:none}
+.okhelp .okchat .chlist{flex:1;min-height:0;overflow:auto;padding:12px 14px}
+.okhelp .okchat .chform{display:flex;gap:6px;align-items:flex-end;padding:10px 12px;border-top:1px solid #ffffff1f}
+.okhelp .okchat .chform textarea{flex:1;font:inherit;font-size:13.5px;background:#ffffff12;color:inherit;border:1px solid #ffffff2e;border-radius:12px;padding:8px 10px;resize:vertical}
+.okhelp .okchat .chme{margin:8px 0 8px auto;max-width:85%;background:#ffffff1f;border-radius:14px;padding:8px 12px;white-space:pre-wrap;width:fit-content}
+.okhelp .okchat .chai{margin:8px 0;font-size:14px;line-height:1.45}
+.okhelp .okchat .chai pre{white-space:pre-wrap;background:#00000040;border-radius:10px;padding:10px;font-size:12px;max-height:260px;overflow:auto}
+.okhelp .okbar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#1f8a6c33;border-top:1px solid #a2edc540}
+.okhelp .okbar[hidden]{display:none}
+.okhelp .okbar span{flex:1;font-weight:600;font-size:13px}
+.okbtn{white-space:nowrap}
+/* W20 Workflow als Schrittliste: breit, kein Scrollen nach rechts, große Scrollleiste */
+body.newui dialog.vd.vwf{width:min(1100px,94vw);max-height:90dvh;overflow-x:hidden;overflow-y:auto;scrollbar-width:auto;scrollbar-color:#a2edc5aa #ffffff14}
+dialog.vwf::-webkit-scrollbar{width:14px}
+dialog.vwf::-webkit-scrollbar-thumb{background:#a2edc5aa;border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+dialog.vwf .wfhead{gap:8px;align-items:center}
+dialog.vwf .wfhead .spacer{flex:1}
+dialog.vwf .wfki{font:inherit;font-size:13px;background:#ffffff14;color:inherit;border:1px solid #ffffff2e;border-radius:10px;padding:6px 10px}
+dialog.vwf .wfki option{color:#111}
+dialog.vwf .wfintro{opacity:.75;margin:0}
+dialog.vwf h3{margin:8px 0 0;font-size:14px;text-transform:uppercase;letter-spacing:.05em;opacity:.7}
+dialog.vwf textarea{width:100%;box-sizing:border-box;font:14px/1.45 inherit;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;resize:none;background:#ffffff12;color:inherit;border:1px solid #ffffff2e;border-radius:12px;padding:9px 12px}
+dialog.vwf .wfsteps{display:flex;flex-direction:column;gap:8px}
+dialog.vwf .wfstep{display:grid;grid-template-columns:22px 22px 1fr auto;gap:8px;align-items:start}
+dialog.vwf .wfstep.drag{opacity:.5}
+dialog.vwf .wfstep b{padding-top:9px;text-align:right;opacity:.7}
+dialog.vwf .wfgrip{cursor:grab;padding-top:9px;opacity:.55;user-select:none;letter-spacing:-2px}
+dialog.vwf .wfgrip:hover{opacity:1}
+dialog.vwf .wffoot{margin-top:18px;gap:8px}
+dialog.vwf .wffoot .spacer{flex:1}

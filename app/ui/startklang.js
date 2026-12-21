@@ -96,7 +96,6 @@
       if (started) return; started = true;
       const svg = sp.querySelector('svg'), sk = sp.querySelector('.sk'), sb = sp.querySelector('.sb'), dot = sp.querySelector('.sp'), name = sp.querySelector('.sname');
       const at = (t) => Math.max(0, (t - clock()) * 1000);
-      const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
       sk.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.12)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 380, delay: at(B[0] - 0.16), fill: 'forwards', easing: 'ease-out' });
       sb.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: (B[1] - B[0]) * 1000, delay: at(B[0]), fill: 'forwards', easing: 'ease-out' });
       dot.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.35)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, delay: at(B[1] - 0.1), fill: 'forwards' });
@@ -106,11 +105,9 @@
       const spin = () => {
         const t = clock();
         if (t < B[1]) return requestAnimationFrame(spin);
-        if (t < B[3]) {
-          const lap = t < B[2] ? 0 : 1, a0 = lap ? B[2] : B[1], a1 = lap ? B[3] : B[2];
-          pos((lap + ease((t - a0) / (a1 - a0))) * 2 * Math.PI);
-          return requestAnimationFrame(spin);
-        }
+        // W22: gleichmäßig kreisen (~1 Runde/Sek., ganze Runden), Zoom erst die letzten ~0,4 s
+        const Z = Math.max(B[1] + 0.8, B[4] - 0.4), laps = Math.max(1, Math.round(Z - B[1]));
+        if (t < Z) { pos(((t - B[1]) / (Z - B[1])) * laps * 2 * Math.PI); return requestAnimationFrame(spin); }
         pos(0);
         zoom();
       };
@@ -118,7 +115,7 @@
       const zoom = () => {
         const r = dot.getBoundingClientRect(), s = svg.getBoundingClientRect();
         svg.style.transformOrigin = `${r.left + r.width / 2 - s.left}px ${r.top + r.height / 2 - s.top}px`;
-        const len = Math.max(0.35, B[4] - B[3]) * 1000;
+        const len = Math.max(0.3, B[4] - clock()) * 1000;
         name.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
         svg.animate([{ transform: 'scale(1)' }, { transform: 'scale(6)' }], { duration: len, fill: 'forwards', easing: 'cubic-bezier(.55,0,.9,.4)' });
         // scharfe Kreisfläche wächst aus dem Punkt über den ganzen Bildschirm

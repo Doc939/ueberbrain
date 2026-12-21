@@ -69,7 +69,7 @@
     const results = {};
     for (const m of c.msgs) if (m.t === 'result') results[m.id] = m;
     for (const m of c.msgs) {
-      if (m.t === 'me') list.append(el('div', 'chme', m.text));
+      if (m.t === 'me') { if (!m.hide) list.append(el('div', 'chme', m.text)); }
       else if (m.t === 'ai') { const d = el('div', 'chai'); d.innerHTML = md(m.text); list.append(d); }
       else if (m.t === 'tool') list.append(toolCard(m, results[m.id]));
       else if (m.t === 'denied') list.append(deniedCard(p, m));
@@ -141,7 +141,7 @@
   async function send(p, text, opts = {}) {
     const c = load(p);
     if (c.busy) return;
-    c.msgs.push({ t: 'me', text, at: Date.now() });
+    c.msgs.push(opts.hide ? { t: 'me', text, at: Date.now(), hide: true } : { t: 'me', text, at: Date.now() });
     c.busy = true;
     p.status = 'läuft';
     save(p); render(p); p.ctx?.changed();
@@ -200,7 +200,7 @@
     if (opts.dir !== undefined) { c.dir = opts.dir; c.dirLabel = opts.dirLabel || 'Workspace'; }
     save(p); render(p); p.ctx?.changed();
     if (ki(p) === 'Gemini') p.ctx?.gemini?.(null); // Chat-Zähler neu, Tageszähler bleibt
-    if (opts.first) send(p, opts.first);
+    if (opts.first) send(p, opts.first, { hide: !!opts.hideFirst });
   }
 
   function lastText(p) {

@@ -109,6 +109,29 @@ function mount({host,p,fill,list,card,extra}){
  const i=Object.assign(make(t),settings);if(home&&catalog[t]&&!BASIC.includes(t))i.src=source().name;if(t==='notepad'&&items.some(x=>x.t===t))i.copy=true;if(BASIC.includes(t)&&items.some(x=>x.t===t))return;
  const z=sizeOf(t);Object.assign(i,z,pos?{x:Math.max(0,Math.min(pos.x,12-z.w)),y:pos.y}:freeSpot(items,z.w,z.rows));
  change(()=>{items.push(i);resolve(items,i)},'b'+i.id)};
+ // W21: ✦ Mit KI anpassen – die KI ordnet die Bausteine nach deinen Worten neu an
+ function aiLayout(){
+  const cat=Object.entries(names).map(([t,n])=>t+' – '+n).join('\n');
+  const now=JSON.stringify(items.map(i=>({t:i.t,name:title(i),x:i.x,y:i.y,w:i.w,h:i.rows})));
+  return {title:home?'Startseite anordnen':'Projektseite · '+p.name,place:home?'Startseite (Bausteine anordnen)':'Projektseite von „'+p.name+'“ (Bausteine anordnen)',
+   about:'Die Seite ist ein Raster: 12 Spalten breit, jede Zeile 40 px hoch. Bausteine liegen frei darin, Lücken sind erlaubt. Verfügbare Bausteine (id – Name):\n'+cat,
+   context:now,
+   format:'Nur ein JSON-Array, z. B. [{"t":"focus","x":0,"y":0,"w":12,"h":6}]. t = id aus der Liste (jede höchstens einmal, außer notepad), x 0–11, w 2–12, x+w höchstens 12, y ab 0, h 3–15, keine Überlappung.',
+   apply:text=>{
+    const arr=JSON.parse(text.replace(/^[^\[]*/,'').replace(/[^\]]*$/,''));
+    if(!Array.isArray(arr)||!arr.length)throw new Error('Kein gültiger Vorschlag');
+    const pool=[...items],next=[];
+    for(const e of arr){
+     if(!e||!names[e.t])continue;
+     const k=pool.findIndex(x=>x.t===e.t),i=k>=0?pool.splice(k,1)[0]:Object.assign(make(e.t),home&&catalog[e.t]&&!BASIC.includes(e.t)?{src:source().name}:{});
+     const w=Math.max(2,Math.min(12,+e.w||6));
+     next.push(Object.assign(i,{w,x:Math.max(0,Math.min(12-w,+e.x||0)),y:Math.max(0,+e.y||0),rows:Math.max(3,Math.min(15,+e.h||7))}));
+    }
+    if(!next.length)throw new Error('Keine bekannten Bausteine im Vorschlag');
+    change(()=>items.splice(0,items.length,...placeAll(next)));
+    return 'Neue Anordnung übernommen (Rückgängig im Anpassen-Modus möglich)';
+   }};
+ }
  function suggest(){
    const {inner,d}=dialog('Was möchtest du erreichen?'),goal=field('Zum Beispiel fünf Videos aus einer Quelle schneiden','','textarea'),out=el('div','vstack');
    inner.append(sub(source().name+' · Lokaler Vorschlag anhand von Ziel und Projekttyp'),goal,btn('Vorschlag anzeigen',()=>{
@@ -215,7 +238,7 @@ function mount({host,p,fill,list,card,extra}){
    const edit=btn(editing?'Fertig':'Anpassen',()=>{editing=!editing;render()},'vb vedit');
    edit.prepend(icon(editIcon,null,'Layout').firstChild);tool.append(edit)
   }
-  if(editing){library();if(!solo){const h=row(el('strong','','Bausteine'),btn('Fertig',()=>{editing=false;render()},'vb solid'));h.classList.add('vsidehead');shelf.prepend(h)}}
+  if(editing){library();if(!solo){const h=row(el('strong','','Bausteine'),...(window.OrdoHelp?[window.OrdoHelp.button(aiLayout,'vb')]:[]),btn('Fertig',()=>{editing=false;render()},'vb solid'));h.classList.add('vsidehead');shelf.prepend(h)}}
   host.querySelector('.vend')?.remove();
   if(editing){
     const end=row(btn('Zum Baukasten',()=>tool.scrollIntoView({block:'start'})),btn('Fertig',()=>{editing=false;render()},'vb solid'));
@@ -459,7 +482,14 @@ function decoratePage(){
  title.append(el('h2','',labels[view]));header.append(title);
  if(view==='projects'){
    if(!$('.bhead',panel))return;
-   header.append(btn('＋ Projekt',()=>ask('Projekt anlegen','Projektname',async name=>{await call('new_project',{name,date:today()});openProject(name)}),'vb solid'))
+   header.append(btn('＋ Projekt',()=>ask('Projekt anlegen','Projektname',async name=>{await call('new_project',{name,date:today()});openProject(name)}),'vb solid'));
+   // W21: Projekt mit KI anlegen – sie fragt, worum es geht, und schlägt Name + erste Schritte vor
+   if(window.OrdoHelp)header.append(window.OrdoHelp.button(()=>({title:'Neues Projekt',place:'Neues Projekt anlegen',
+    about:'Hilf mir, ein neues Projekt in Ordo anzulegen: einen kurzen Namen, optional ein Ziel und 1–5 erste Schritte. Bestehende Projekte (Namen nicht doppelt vergeben): '+projects.map(x=>x.name).join(', '),
+    context:'(noch nichts)',
+    format:'Nur ein JSON-Objekt, z. B. {"name":"Video Editing Pierre","ziel":"Jede Woche 5 fertige Clips","schritte":["Rohmaterial sammeln","Schnittvorlage bauen"]}. name: nur Buchstaben, Zahlen, Leerzeichen, - _ . (max. 60); schritte: 1–5 kurze Sätze; ziel darf leer sein.',
+    apply:async t=>{const v=JSON.parse(t.replace(/^[^{]*/,'').replace(/[^}]*$/,''));const name=String(v.name||'').trim(),steps=(v.schritte||[]).map(String).filter(x=>x.trim()).slice(0,5);if(!name||!steps.length)throw new Error('Name oder Schritte fehlen');
+     await call('first_project',{name,steps,date:today()});if(v.ziel&&window.OrdoKinds)await window.OrdoKinds.set(name,{art:'ziel',ziel:String(v.ziel)});openProject(name);return 'Projekt „'+name+'“ angelegt'}}),'vb','✦ Mit KI anlegen'));
  }else if(view==='orders'){
    header.append(btn('Chats & Terminal',()=>chat(),'vb solid'));
  } // R18: kein „＋ Todo/＋ Idee“ mehr – beide Seiten haben das Schnellfeld „Festhalten“
