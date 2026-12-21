@@ -1045,3 +1045,14 @@ body.vistaHome #note>.panel>.dashwrap,body.vistaHome #note .dash,body.vistaHome 
 .eingang .egSort button,.eingang .egList>button{align-self:flex-start;border:0;border-radius:999px;padding:7px 14px;font:600 13px/1.2 var(--vista-face,system-ui);cursor:pointer;background:#ffffff1f;color:#fff}
 .eingang .egSort button{background:#fbad65;color:#1b1208}
 .eingang .egSort button:hover{filter:brightness(1.08)}.eingang .egList>button:hover{background:#ffffff33}
+/* Fix 21.12.: Baukasten im Anpassen-Modus nicht zusammendrücken (sonst wirkt oben alles blockiert) */
+body.vistaHome #note .today>.vshelf,.vEdit>.vshelf{min-height:max-content;overflow:visible}
+/* Fix 21.12.: halbe Fensterbreite – Bausteine nur halb oder ganz breit, Lücken werden aufgefüllt; beim Anpassen das echte Raster */
+@media(min-width:781px) and (max-width:1250px){
+ html body.newui :not(.vEdit)>.vgrid{grid-auto-flow:row dense}
+ html body.newui :not(.vEdit)>.vgrid>.vslot{grid-column:span var(--nw)!important;grid-row:span var(--rows)!important}
+}
+body.vistaHome #note .today:has(>.vshelf:not([hidden])){flex:none;height:auto;grid-template-rows:none!important}
+body.vistaHome #note .today:has(>.vshelf:not([hidden]))>.vgrid{overflow:visible}
+body.vistaHome #note .dash>section.w:has(.today>.vshelf:not([hidden])),body.vistaHome #note:has(.today>.vshelf:not([hidden])) :is(.dashwrap,.dash,.wi,.wb){flex:none;height:auto}
+body.vistaHome #note:has(.today>.vshelf:not([hidden])){height:auto}

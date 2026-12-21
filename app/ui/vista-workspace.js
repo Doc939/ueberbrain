@@ -228,7 +228,7 @@ function mount({host,p,fill,list,card,extra}){
     slot.id='b'+i.id;
     const rowsNow=i.fold&&!basic?2:i.rows;
     if(solo)slot.style.gridColumn='1/-1';else{slot.style.gridColumn=(i.x+1)+'/span '+i.w;slot.style.gridRow=(i.y+1)+'/span '+rowsNow}
-    slot.style.setProperty('--rows',rowsNow);
+    slot.style.setProperty('--rows',rowsNow);slot.style.setProperty('--nw',i.w>=10?12:6);
     if(i.color)slot.style.setProperty('--tint',i.color);
     if(editing){
      const handle=btn('⠿  '+title(i),()=>{},'vhandle','Ziehen · '+title(i));
