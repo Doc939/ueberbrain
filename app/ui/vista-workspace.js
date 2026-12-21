@@ -190,6 +190,10 @@ function mount({host,p,fill,list,card,extra}){
  }
  function render(){
   grid.replaceChildren();tool.replaceChildren();shelf.replaceChildren();shelf.hidden=!editing;
+  // Rami 21.12.: Baukasten beim Anpassen als feste Seitenleiste rechts – beim Scrollen weiter ziehbar
+  shelf.classList.toggle('vside',editing&&!solo);document.body.classList.toggle('vSideOn',editing&&!solo);
+  if(editing&&!solo){document.body.append(shelf);const t=setInterval(()=>{if(!host.isConnected||!editing){clearInterval(t);if(!host.isConnected){shelf.remove();document.body.classList.remove('vSideOn')}}},700)}
+  else if(shelf.parentNode!==host)host.insertBefore(shelf,grid);
   host.classList.toggle('vEdit',editing);
   if(solo){
     document.body.classList.add('vsolo');
@@ -211,7 +215,7 @@ function mount({host,p,fill,list,card,extra}){
    const edit=btn(editing?'Fertig':'Anpassen',()=>{editing=!editing;render()},'vb vedit');
    edit.prepend(icon(editIcon,null,'Layout').firstChild);tool.append(edit)
   }
-  if(editing)library();
+  if(editing){library();if(!solo){const h=row(el('strong','','Bausteine'),btn('Fertig',()=>{editing=false;render()},'vb solid'));h.classList.add('vsidehead');shelf.prepend(h)}}
   host.querySelector('.vend')?.remove();
   if(editing){
     const end=row(btn('Zum Baukasten',()=>tool.scrollIntoView({block:'start'})),btn('Fertig',()=>{editing=false;render()},'vb solid'));
