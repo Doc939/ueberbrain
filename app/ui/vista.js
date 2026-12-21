@@ -240,7 +240,7 @@ function focusCard(entry,redraw){
   const last=node('div','fMeta','Letzte Änderung wird geladen …');
   invoke('project_last_change',{name:p.name}).then(r=>{last.textContent=r?'Letzte Änderung '+agoText(r.ago)+' · '+r.path.split('/').pop():'Noch keine Dateien'}).catch(()=>{last.textContent=''});
   body.append(st,last);
-  const term=node('button','fGo fPlain','Terminal');term.type='button';term.onclick=()=>window.UBTerminal?.openProject?window.UBTerminal.openProject(p.name):window.UBTerminal?.toggle(true);
+  const term=node('button','fGo fPlain fIcon','›_');term.type='button';term.title='Terminal (Chat zu diesem Projekt)';term.setAttribute('aria-label','Terminal');term.onclick=()=>window.UBTerminal?.openProject?window.UBTerminal.openProject(p.name):window.UBTerminal?.toggle(true);
   // W17 (Rami 21.12.): Workflow-Projekt – WORKFLOW.md beschreibt den Ablauf, ▶ startet ihn (nur auf Klick)
   const run=node('button','fGo fRun','▶ Workflow');run.type='button';run.title='Workflow starten: die KI arbeitet WORKFLOW.md in diesem Projekt ab';
   const edit=node('button','fGo fPlain fEditWf','✎');edit.type='button';edit.title='Ablauf bearbeiten (WORKFLOW.md)';edit.setAttribute('aria-label',edit.title);
@@ -254,6 +254,7 @@ function focusCard(entry,redraw){
    if(!v)return;st.dataset.state=v[0];st.lastChild.textContent=v[1];st.title='Zum Workflow-Chat';st.style.cursor='pointer';st.onclick=w.open;run.disabled=w.busy;
   };
   const tick=setInterval(paint,2500);setTimeout(paint,300);
+  go.innerHTML=glyph(arrow,15);go.title='Öffnen';go.classList.add('fIcon');go.setAttribute('aria-label','Öffnen');
   foot.append(run,edit,term,go);
  }else if(entry.kind==='ziel'){
   const s=p.stage,own=window.OrdoKinds?.get(p.name);
@@ -291,7 +292,7 @@ function focus(box){
  if(pop)box.append(pop);box.append(head,grid);
  // R12: statt „Aktive Projekte“ eine Zeile zur Bibliothek
  invoke('board').then(b=>{const act=(b.projects||[]).filter(x=>x.column==='Aktiv'&&!f.some(e=>e.name===x.name)).length;if(!act||!box.isConnected)return;
-  const more=node('button','fMore','+ '+act+' weitere aktive →');more.type='button';more.onclick=()=>window.UBPanels.api.showProjects();box.append(more)}).catch(()=>{});
+  const more=node('button','fMore','+ '+act+' weitere aktive →');more.type='button';more.onclick=()=>window.UBPanels.api.showProjects();const fh=head.querySelector('.focusHead');if(fh)fh.after(more);else box.append(more)}).catch(()=>{});
 }
 let deskList=null;
 function syncStars(){if(!deskList)return;const f=readFocus()||[];for(const s of all('.lineStar',deskList)){const on=f.some(x=>x.name===s.dataset.name);s.setAttribute('aria-pressed',String(on));s.title=on?'Aus dem Fokus nehmen':'In den Fokus nehmen';s.textContent=on?'★':'☆'}}

@@ -1122,3 +1122,32 @@ dialog.vwf textarea{width:min(680px,80vw);font:13px/1.5 "Cascadia Mono",Consolas
 /* W16 Start-Klang in den Einstellungen */
 .sndrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sndrow input[type=range]{width:110px;accent-color:#a2edc5}
+/* Fix 21.12.: Fokus-Karten – Namen nicht gequetscht, Fuß passt, Baustein ohne inneres Scrollen */
+.focusMany .fTitle>:first-child{flex:none}
+.focusMany .fTitle span:last-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;overflow-wrap:anywhere}
+.focusMany .fKind{flex:none;max-width:92px;padding:2px 7px;font-size:11px}
+.focusMany .fDrop{flex:none}
+.focusMany .fFoot .fGo{white-space:nowrap;flex:none}
+.focusMany .fFoot .fIcon,.focusMany .fFoot .fEditWf{padding:5px 9px;min-width:0}
+.focusMany .fFoot .fRun{padding:5px 11px}
+.focusMany .fHead .fMore{margin:0 0 0 auto;flex:none;white-space:nowrap}
+body.vistaHome #note .focusMany .fCard{min-height:0}
+.vgrid>.vslot>.vpanel.focusMany{overflow-x:hidden}
+.focusMany .fTop{flex-wrap:wrap;row-gap:4px}
+.focusMany .fTitle{flex:1 1 calc(100% - 40px);order:0}
+.focusMany .fTitle span:last-child{overflow-wrap:normal;word-break:normal;hyphens:auto}
+.focusMany .fDrop{order:1}
+.focusMany .fKind{order:2;margin-left:34px;field-sizing:content;max-width:none}
+/* Fokus-Baustein: Karten passen sich der Baustein-Höhe an statt innen zu scrollen */
+.vgrid>.vslot>.vpanel.focusMany{overflow:hidden}
+.vgrid>.vslot>.vpanel.focusMany>.fGrid{flex:1;min-height:0;grid-auto-rows:minmax(0,1fr)}
+.vgrid>.vslot>.vpanel.focusMany .fCard{min-height:0;overflow:hidden;gap:6px;padding:12px 14px}
+.vgrid>.vslot>.vpanel.focusMany .fBody{min-height:0;overflow:hidden}
+.vgrid>.vslot>.vpanel.focusMany .fFoot{flex:none}
+.vgrid>.vslot>.vpanel.focusMany .fCard{container-type:size}
+@container (max-height:230px){.fBody .fMeta{display:none}}
+@media (max-width:780px){
+ .vgrid>.vslot>.vpanel.focusMany{overflow:auto}
+ .vgrid>.vslot>.vpanel.focusMany>.fGrid{flex:none;grid-auto-rows:auto}
+ .vgrid>.vslot>.vpanel.focusMany .fCard{container-type:normal}
+}

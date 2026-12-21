@@ -81,7 +81,11 @@
       .map((p) => old.get(p.name) ? Object.assign(old.get(p.name), { cmd: p.cmd }) : Object.assign({ status: 'aus', dir: '', dirLabel: 'Workspace', mode: modeOf(p.name) }, p))
       .concat(sessList().map((x) => {
         const b = BASE.find((q) => q.name === x.ki), name = x.ki + ' · ' + x.project;
-        return old.get(name) || { name, ki: x.ki, key: x.ki + '@' + x.project, project: x.project, color: b.color, cmd: b.cmd, status: 'aus', dir: x.dir || '', dirLabel: x.project, mode: 'modern', session: true };
+        if (old.get(name)) return old.get(name);
+        const o = { name, ki: x.ki, key: x.ki + '@' + x.project, project: x.project, color: b.color, cmd: b.cmd, status: 'aus', dir: x.dir || '', dirLabel: x.project, mode: 'modern', session: true };
+        const c = UBC().load(o);
+        if (!c.dir && x.dir) { c.dir = x.dir; c.dirLabel = x.project; }
+        return o;
       }));
     if (!cur || !profiles.includes(cur)) cur = profiles.find((p) => p.name === localStorage.getItem(LKEY)) || profiles[0];
   }
