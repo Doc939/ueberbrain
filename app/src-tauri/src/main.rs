@@ -515,6 +515,26 @@ async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
     app.restart();
 }
 
+/// Fix 22.12.: „Eigenes Fenster“ eines Bausteins als echtes App-Fenster (window.open ist in der App
+/// durch app.js `open(path)` belegt → „Datei nicht gefunden“). Gleiches Fenster wird nur nach vorn geholt.
+#[tauri::command]
+async fn open_block_window(app: tauri::AppHandle, id: String, block: String, title: String) -> Result<(), String> {
+    use tauri::Manager;
+    let label = format!("vista{}", id.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>());
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.unminimize();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    let block = serde_json::to_string(&block).map_err(|e| e.to_string())?;
+    tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::App("index.html".into()))
+        .title(format!("Ordo · {title}"))
+        .inner_size(660.0, 720.0)
+        .initialization_script(&format!("window.__ordoBlock={block};"))
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// W16: Download-Seite eines Updates im Browser öffnen (nur die eigene GitHub-Seite).
 #[tauri::command(async)]
 fn open_link(url: String) -> Result<(), String> {
@@ -778,6 +798,32 @@ fn note_save_in(root: &Path, rel: &str, text: &str, stamp: u64) -> Result<u64, S
 #[tauri::command(async)]
 fn note_source(rel: String) -> Result<(String, u64), String> {
     note_source_in(&vault_root()?, &rel)
+}
+
+/// W27: neue Roadmap für ein Projekt anlegen (nur wenn noch keine Datei da ist) – Inhalt kommt aus dem KI-Vorschlag.
+#[tauri::command(async)]
+fn roadmap_create(name: String, text: String) -> Result<String, String> {
+    let root = vault_root()?;
+    roadmap_create_in(&root, &name, &text)
+}
+
+fn roadmap_create_in(root: &Path, name: &str, text: &str) -> Result<String, String> {
+    if !project_ok(root, name) {
+        return Err("Projekt nicht gefunden".into());
+    }
+    if text.len() as u64 > MAX_FILE || text.trim().is_empty() {
+        return Err("Roadmap leer oder zu lang".into());
+    }
+    let dir = root.join(&lay(root).roadmaps);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = format!("Projekt-{}.md", name.replace(' ', "-"));
+    let p = dir.join(&file);
+    if p.exists() {
+        return Err("Für dieses Projekt gibt es schon eine Roadmap".into());
+    }
+    write_atomic(&p, text)?;
+    refresh_overview(root);
+    Ok(rel_of(root, &p))
 }
 
 #[tauri::command(async)]
@@ -1330,6 +1376,8 @@ struct Stage {
     goal: String,
     goal_open: bool,
     finished: bool,
+    steps_done: usize,  // W27: Ring = abgehakte Roadmap-Schritte
+    steps_total: usize,
 }
 
 #[derive(Serialize, Debug)]
@@ -1531,6 +1579,8 @@ fn projects() -> Result<Vec<ProjectInfo>, String> {
                     goal: r.goal.clone(),
                     goal_open: r.goal_open,
                     finished: r.finished,
+                    steps_done: r.phases.iter().map(|p| p.done).sum(),
+                    steps_total: r.phases.iter().map(|p| p.total).sum(),
                 });
                 (Some(rel), next_step(&src), stage)
             }
@@ -2792,7 +2842,7 @@ fn areas_in(root: &Path) -> Vec<Area> {
             it.total = t.len();
             it.done = t.iter().filter(|x| x.done).count();
             let r = parse_roadmap(&it.rel, &s);
-            it.stage = (!r.phases.is_empty()).then(|| Stage { cur: r.current, total: r.phases.len(), name: r.phases[r.current.saturating_sub(1)].name.clone(), goal: r.goal.clone(), goal_open: r.goal_open, finished: r.finished });
+            it.stage = (!r.phases.is_empty()).then(|| Stage { cur: r.current, total: r.phases.len(), name: r.phases[r.current.saturating_sub(1)].name.clone(), goal: r.goal.clone(), goal_open: r.goal_open, finished: r.finished, steps_done: r.phases.iter().map(|p| p.done).sum(), steps_total: r.phases.iter().map(|p| p.total).sum() });
         }
     }
     areas
@@ -4825,6 +4875,8 @@ fn main() {
         .manage(Runs::default())
         .invoke_handler(tauri::generate_handler![
             first_project,
+            open_block_window,
+            roadmap_create,
             ki_installed,
             npm_installed,
             vault_info, tree, open_note, resolve, search, graph, backlinks,

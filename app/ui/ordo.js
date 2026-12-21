@@ -17,6 +17,33 @@
     setTimeout(() => { if (!s.isConnected) return; s.classList.add('out'); setTimeout(() => s.remove(), 450); }, quick ? 150 : 7000);
   })();
 
+  // ---------- W31: Seite scrollt nur, wenn wirklich etwas darunter kommt · W30: „Anpassen“ als Symbol oben ----------
+  (function () {
+    const v = $('view'), pe = $('pageEditBtn');
+    if (!v) return;
+    let raf = 0;
+    const edit = () => document.querySelector('#note .vtools .vedit');
+    const check = () => {
+      raf = 0;
+      const fit = v.scrollHeight - v.clientHeight <= 40; // kleiner Überhang = nur Abstand unten
+      v.toggleAttribute('data-fit', fit);
+      if (fit && v.scrollTop) v.scrollTop = 0;
+      if (pe) {
+        const b = edit();
+        pe.hidden = !b || document.body.classList.contains('vsolo');
+        pe.classList.toggle('on', !!document.querySelector('#note .vEdit'));
+        pe.title = pe.classList.contains('on') ? 'Anpassen beenden' : 'Seite anpassen';
+      }
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(check); };
+    const ro = new ResizeObserver(queue);
+    ro.observe(v);
+    if ($('note')) ro.observe($('note'));
+    new MutationObserver(queue).observe(v, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    pe?.addEventListener('click', () => { edit()?.click(); queue(); });
+    queue();
+  })();
+
   // ---------- Inbox als Brief oben (W8) ----------
   async function inboxCount() {
     const v = await invoke('inbox').catch(() => null);

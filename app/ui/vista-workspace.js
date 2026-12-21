@@ -37,12 +37,13 @@ function ask(title,placeholder,done,initial=''){
 }
 let projects=[],current=read('activeProject','Ordo'),active,solo=null;
 if(location.hash.startsWith('#block='))try{solo=JSON.parse(decodeURIComponent(location.hash.slice(7)))}catch{}
+if(window.__ordoBlock)try{solo=JSON.parse(window.__ordoBlock)}catch{} // Fix 22.12.: echtes App-Fenster (open_block_window)
 const make=(t,w=6,extra={})=>({t,w,id:uid(),...extra});
 const typeOf=n=>{const t=read('type.'+n,'Projekt');return t==='Werkstatt'?'Projekt':t};
 const layouts={
  Home:[['pending',8,{x:0,y:0,rows:5}],['focus',4,{x:8,y:0,rows:15}],['fokustodos',8,{x:0,y:5,rows:10}]], // W13
- Projekt:[['next',7],['progress',5],['tasks',6],['resources',6],['stand',6],['dateien',6],['notepad',6]],
- Produkt:[['next',7],['progress',5],['tasks',6],['resources',6],['stand',6],['skills',6],['commands',6],['dateien',6],['notepad',6]]
+ Projekt:[['next',7],['tasks',5],['stand',7],['notepad',5]], // W28: schlanker Standard
+ Produkt:[['next',7],['tasks',5],['stand',6],['resources',6],['skills',6],['commands',6],['notepad',6]]
 };
 // W2 (Rami 21.12.): doppelte Bausteine fallen weg; „Aufgaben nach Etappen“ (weg) wird zu „Aufgaben“ (tasks)
 const DROP=new Set(['goals','affirm','handover','ki','home_focus','home_agents','home_warnings','home_pulse','home_important']);
@@ -65,10 +66,18 @@ function placeAll(list){ // fehlende Positionen der Reihe nach vergeben (alte An
  }
  return out;
 }
+// W28 (Rami 22.12.): Projektseite aufräumen – „Fortschritt“ weg, „Dateien“ → „Links & Dateien“, Lücken schließen
+function w28(list){
+ const had=list.length,hasRes=list.some(i=>i.t==='resources');let res=hasRes;
+ const out=[];for(const i of list){if(i.t==='progress')continue;if(i.t==='dateien'){if(res)continue;res=true;out.push({...i,t:'resources'});continue}out.push(i)}
+ if(out.length===had&&!out.some(i=>i.t==='resources'&&!hasRes))return out;
+ const placed=[];for(const i of [...out].filter(i=>i.y!=null).sort((a,b)=>a.y-b.y||a.x-b.x)){while(i.y>0&&!placed.some(p=>hits(p,{...i,y:i.y-1})))i.y--;placed.push(i)}
+ return out;
+}
 // Nur verschieben, was im Weg ist: andere rutschen gerade so weit nach unten, dass nichts überlappt
 function resolve(list,moved){const others=list.filter(o=>o!==moved).sort((a,b)=>a.y-b.y||a.x-b.x),placed=[moved];for(const o of others){let h;while((h=placed.filter(p=>hits(p,o))).length)o.y=Math.max(...h.map(p=>p.y+p.rows));placed.push(o)}}
 function freeSpot(list,w,rows){for(let y=0;y<500;y++)for(let x=0;x+w<=12;x++){const t={x,y,w,rows};if(!list.some(o=>hits(o,t)))return t}return {x:0,y:0,w,rows}}
-const catalog={list:'Aktive Projekte',focus:'Projekte im Fokus',progress:'Fortschritt',notepad:'Notiz',resources:'Ergebnisse',skills:'Skills',commands:'Befehle',sessions:'Chats & Terminal',prompts:'Prompts',schedule:'Tagesplan',links:'Webseiten',photos:'Bilder',monitor:'Ordo Mobil'};
+const catalog={list:'Aktive Projekte',focus:'Projekte im Fokus',progress:'Fortschritt',notepad:'Notiz',resources:'Links & Dateien',skills:'Skills',commands:'Befehle',sessions:'Chats & Terminal',prompts:'Prompts',schedule:'Tagesplan',links:'Webseiten',photos:'Bilder',monitor:'Ordo Mobil'};
 function mount({host,p,fill,list,card,extra}){
  const home=!!list,scope=home?'home':'project:'+p.name,k='layout.'+scope;
  if(solo&&solo.scope!==scope){if(home)openProject(solo.scope.slice(8));return}
@@ -87,6 +96,7 @@ function mount({host,p,fill,list,card,extra}){
  const raw=read(k,null)??makeLayout(preset());
  let items=tidy(structuredClone(raw).filter(i=>i.t!=='home_jarvis'&&!(home&&i.t==='list'))),editing=false,stack=[]; // R12: „Aktive Projekte“ nicht mehr auf Start
  if(!home)items=items.filter(i=>!['pending','fokustodos'].includes(i.t));
+ if(!home)items=w28(items); // W28: Fortschritt doppelt zur Etappenleiste, Dateien stecken in „Links & Dateien“
  // W13: alte Start-Anordnung (ohne Positionen) → Pending + Todos im Fokus kommen als Bausteine dazu
  if(home&&extra&&!read('w13home',false)&&!items.some(i=>['pending','fokustodos'].includes(i.t))){save('w13home',true);
   const base=makeLayout('Home'),f=items.find(i=>i.t==='focus');
@@ -161,8 +171,10 @@ function mount({host,p,fill,list,card,extra}){
   inner.append(row(btn('Speichern',()=>{change(()=>{Object.assign(i,{w,rows,color:col,title:f.value.trim()||names[i.t],src});i.x=Math.min(i.x,12-w);resolve(items,i)});d.close()},'vb solid'),btn('Ausblenden',()=>{remove(i);d.close()})));
  }
  function pop(i){
+   // Fix 22.12.: in der App ist window.open durch app.js open(path) belegt → eigenes App-Fenster über Rust
+   if(window.__TAURI__){call('open_block_window',{id:i.id,block:JSON.stringify({scope,id:i.id}),title:title(i)}).catch(e=>toast('Eigenes Fenster ließ sich nicht öffnen: '+e,true));return}
    const url=location.href.split('#')[0]+'#block='+encodeURIComponent(JSON.stringify({scope,id:i.id}));
-   const win=window.open(url,'vista'+i.id.replaceAll('-',''),'popup,width=660,height=720');
+   const win=Window.prototype.open?Window.prototype.open.call(window,url,'vista'+i.id.replaceAll('-',''),'popup,width=660,height=720'):null;
    if(!win)toast('Eigenes Fenster ließ sich nicht öffnen.',true);
  }
  const cellOf=ev=>{const r=grid.getBoundingClientRect(),g=parseFloat(getComputedStyle(grid).columnGap)||16,cw=(r.width-11*g)/12;return {cx:(ev.clientX-r.left)/(cw+g),cy:(ev.clientY-r.top)/(ROW+g),r,g,cw}};
@@ -220,7 +232,7 @@ function mount({host,p,fill,list,card,extra}){
   host.classList.toggle('vEdit',editing);
   if(solo){
     document.body.classList.add('vsolo');
-    tool.append(el('strong','',home?'Home':p.name),btn('Zurück zur Zentrale',()=>{location.hash='';location.reload()}));
+    if(!window.__ordoBlock)tool.append(el('strong','',home?'Home':p.name),btn('Zurück zur Zentrale',()=>{location.hash='';location.reload()})); // App-Fenster: schließen über die Titelleiste
   }else{
    if(!home){
     const folder=icon('M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 3h18',()=>{
@@ -304,7 +316,7 @@ const examples={
  commands:[['HTML erstellen','node vista/build.cjs','Studio/app']],
   resources:[['Webvorschau','Projects/Ordo/.local-dev/Ordo-Vista.html','HTML']]
 };
-const groupName={resources:'Ergebnis',skills:'Skill',commands:'Befehl',links:'Webseite',photos:'Bild'};
+const groupName={resources:'Link',skills:'Skill',commands:'Befehl',links:'Webseite',photos:'Bild'};
 // W1 (Rami 21.12.): Ergebnisse, Skills, Befehle, Webseiten, Bilder stehen in LINKS.md im Projektordner (für KI + andere Geräte lesbar)
 const linkHead={resources:'Ergebnisse',skills:'Skills',commands:'Befehle',links:'Webseiten',photos:'Bilder'};
 const clean1=s=>String(s||'').replace(/[\r\n]+/g,' ').replace(/\s*\|\s*/g,' / ').trim();
@@ -367,6 +379,8 @@ async function resources(body,t,p){
    body.append(r)
  }
  body.append(btn('＋ '+groupName[t],()=>edit()))
+ // W28: „Links & Dateien“ zeigt darunter die Dateien des Projekts (früher eigener Baustein „Dateien“)
+ if(t==='resources'&&p.files?.length){body.append(el('div','vlabel','Dateien'));for(const f of p.files)body.append(api.fileLink(f,f.split('/').pop()))}
 }
 function progress(pct){const tr=el('div','vtrack'),fill=el('i');fill.style.width=pct+'%';tr.append(fill);return tr}
 async function content(body,i,p,render){

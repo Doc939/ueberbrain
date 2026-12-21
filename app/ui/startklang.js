@@ -88,6 +88,7 @@
   function intro() {
     const sp = document.getElementById('splash');
     if (!sp) return;
+    if (window.__ordoBlock || location.hash.startsWith('#block=')) { sp.remove(); return; } // Fix 22.12.: Baustein-Fenster ohne Startanimation
     const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const done = () => { if (!sp.isConnected) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 450); };
     if (quick) { sp.classList.remove('hold'); setTimeout(done, 150); return; }

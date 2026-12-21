@@ -147,5 +147,59 @@
     render(w, rel, 'Roadmap');
   }
 
-  window.UBRoadmap = { render, show, stageLine, path };
+  // W27 (Rami 22.12.): Roadmap eines Projekts als eigene Seite (Klick auf den Ring der Projektkachel)
+  // – nachsehen (Endstand, Etappen, erledigt/offen, wo man steht) oder mit KI festlegen/umbauen.
+  const FORMAT = (name) => `Die KOMPLETTE Markdown-Datei der Roadmap, genau in diesem Aufbau:
+---
+titel: Projekt · ${name}
+ziel: <Endstand in einem Satz: wie sieht das fertige Projekt aus>
+zieldatum: <JJJJ-MM, optional>
+aktualisiert: ${api().today()}
+---
+# Projekt · ${name}
+
+## Meilensteine
+### Phase 1 — <Name>
+- [x] <erledigter Schritt> ✅ JJJJ-MM-TT
+- [ ] <offener Schritt>
+(3–6 Etappen „### Phase N — Name“, je 1–6 kurze Schritte)
+
+## Nächster Schritt
+▶ Jetzt: <der eine nächste Schritt>
+
+Weitere vorhandene Abschnitte (z. B. „## Verlauf“) unverändert übernehmen. Erledigte Schritte nie löschen.`;
+  const ABOUT = (p) => `Hier ist die Roadmap des Projekts „${p.name}“: fester Endstand (Ziel), 3–6 Etappen mit Schritten, wo man gerade steht und der nächste Schritt. Hilf mir, sie festzulegen, umzubauen oder auf den aktuellen Stand zu bringen. Projektordner: ${p.path || '–'}. Aufgaben in TASKS: ${p.open} offen, ${p.done} erledigt${p.next ? '. Nächster Schritt laut Projektstand: ' + p.next : ''}.`;
+  const valid = (v) => { if (!/^###\s+Phase/m.test(v) || !/^##\s+Meilensteine/m.test(v)) throw new Error('Im Vorschlag fehlen die Etappen („## Meilensteine“ mit „### Phase …“)'); return v.trim() + '\n'; };
+
+  async function project(name) {
+    window.UBNav?.enter('roadmap:' + name, () => project(name));
+    const w = api().begin('projects', 'Projekte › ' + name + ' › Roadmap');
+    let p;
+    try { p = (await invoke('projects')).find((x) => x.name === name); } catch (e) { w.append(el('p', 'err', String(e))); return; }
+    if (!w.isConnected) return;
+    if (!p) { w.append(el('p', 'err', 'Projekt nicht gefunden')); return; }
+    const head = el('div', 'rphead');
+    const toProj = el('button', 'btn small', 'Zum Projekt');
+    toProj.onclick = () => api().showProject(name);
+    head.append(el('h1', null, name), el('span', 'spacer'));
+    w.append(head);
+    if (p.roadmap) {
+      if (window.OrdoHelp) head.append(window.OrdoHelp.button(async () => {
+        const [text, stamp] = await invoke('note_source', { rel: p.roadmap });
+        return { title: 'Roadmap · ' + name, place: 'Roadmap des Projekts ' + name, about: ABOUT(p), context: text, format: FORMAT(name),
+          apply: async (v) => { await invoke('note_save', { rel: p.roadmap, text: valid(v), stamp }); project(name); return 'Roadmap gespeichert'; } };
+      }));
+      head.append(toProj);
+      render(w, p.roadmap, 'Roadmap');
+    } else {
+      head.append(toProj);
+      const box = el('section', 'rmap rempty');
+      box.append(el('h2', null, 'Noch keine Roadmap'), el('p', 'muted', 'Eine Roadmap legt fest, wie das fertige Projekt aussieht (Endstand), in welchen Etappen du dorthin kommst und wo du gerade stehst. Die KI fragt kurz nach und macht einen Vorschlag – angelegt wird erst, wenn du übernimmst.'));
+      if (window.OrdoHelp) box.append(window.OrdoHelp.button(() => ({ title: 'Roadmap · ' + name, place: 'Neue Roadmap für ' + name, about: ABOUT(p), context: '(noch keine Roadmap)', format: FORMAT(name),
+        apply: async (v) => { await invoke('roadmap_create', { name, text: valid(v) }); project(name); return 'Roadmap angelegt'; } }), 'btn primary', '✦ Mit KI festlegen'));
+      w.append(box);
+    }
+  }
+
+  window.UBRoadmap = { render, show, stageLine, path, project };
 })();

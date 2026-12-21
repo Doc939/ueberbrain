@@ -33,30 +33,28 @@
     const T = window.UBTerminal?.usage;
     if (!box || !T) return;
     box.innerHTML = '';
-    const COL = { Claude: '#d27e99', Codex: '#98bb6c', Gemini: '#7e9cd8' };
-    for (const name of ['Claude', 'Codex']) {
-      const x = T.limits(name).find((l) => /5|Std|Session/i.test(l.label)) || T.limits(name)[0];
-      if (!x) continue;
-      const m = el('span', 'um' + (x.used >= 90 ? ' warn' : ''));
-      const dot = el('i');
-      dot.style.background = COL[name];
-      const bar = el('span', 'tsbar');
-      const fill = el('i');
-      fill.style.width = Math.min(100, x.used) + '%';
-      if (x.used >= 90) fill.className = 'hi'; else if (x.used >= 70) fill.className = 'mid';
-      bar.append(fill);
-      m.append(dot, el('b', null, name), bar, el('span', null, x.used + ' %'));
-      m.title = `${name}: ${x.used} % deines Abo-Kontingents verbraucht (${x.label}) · Klick: Verbrauch aller KIs`;
-      box.append(m);
-    }
-    const g = T.gemini();
-    if (g) {
-      const m = el('span', 'um');
-      const dot = el('i');
-      dot.style.background = COL.Gemini;
-      m.append(dot, el('b', null, 'Gemini'), el('span', null, g));
-      m.title = 'Gemini: ' + g + ' · Klick: Details';
-      box.append(m);
+    // W32 (Rami 22.12.): oben rechts nur ein kleiner Ring (höchster Verbrauch von Claude/Codex), Details per Klick
+    {
+      const parts = [];
+      let worst = -1;
+      for (const name of ['Claude', 'Codex']) {
+        const x = T.limits(name).find((l) => /5|Std|Session/i.test(l.label)) || T.limits(name)[0];
+        const used = T.empty(name) ? 100 : x ? x.used : null;
+        if (used == null) continue;
+        worst = Math.max(worst, used);
+        parts.push(`${name} ${used} %`);
+      }
+      const g = T.gemini();
+      if (g) parts.push('Gemini ' + g);
+      const pct = Math.max(0, Math.min(100, worst));
+      const cls = worst >= 90 ? 'hi' : worst >= 70 ? 'mid' : '';
+      const c = 2 * Math.PI * 14;
+      box.className = 'umini uring ' + cls;
+      box.innerHTML = `<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ut" cx="18" cy="18" r="14"/>${worst >= 0 ? `<circle class="uf" cx="18" cy="18" r="14" stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 18 18)"/>` : ''}</svg><b>${worst >= 0 ? pct : ''}</b>`;
+      box.title = 'Verbrauch der KIs' + (parts.length ? ' · ' + parts.join(' · ') : '') + ' · Klick: Details';
+      box.setAttribute('role', 'button');
+      box.setAttribute('aria-label', box.title);
+      return;
     }
   }
   window.UBMini = mini;

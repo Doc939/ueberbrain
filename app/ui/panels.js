@@ -291,14 +291,32 @@
     };
     document.addEventListener('ordo-kinds', onKinds);
     row.append(el('span', 'spacer'));
-    const mm = el('button', 'btn', 'Mindmap');
-    mm.addEventListener('click', async () => {
+    // W28 (Rami 22.12.): Mindmap nur bei Status „Idee“ im Kopf, sonst im ⋯-Menü
+    await window.OrdoMeta?.ready;
+    const status = window.OrdoMeta?.status(p.name) || 'Aktiv';
+    const openMindmap = async () => {
       try {
         const rel = await invoke('project_mindmap', { name: p.name });
         window.UBMindmap.show(rel, { panel: 'projects', back: () => showProject(name), backLabel: p.name });
       } catch (e) { toast(String(e), true); }
+    };
+    if (status === 'Idee') { const mm = el('button', 'btn', 'Mindmap'); mm.addEventListener('click', openMindmap); row.append(mm); }
+    const more = el('button', 'btn pmore', '⋯');
+    more.title = 'Mehr';
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.querySelector('.pmenu')?.remove();
+      const m = el('div', 'pmenu');
+      const item = (t, fn) => { const b = el('button', null, t); b.type = 'button'; b.onclick = () => { m.remove(); fn(); }; m.append(b); };
+      item(p.roadmap ? 'Roadmap öffnen' : 'Roadmap festlegen', () => window.UBRoadmap?.project(p.name));
+      if (status !== 'Idee') item('Mindmap öffnen', openMindmap);
+      const r = more.getBoundingClientRect();
+      m.style.top = Math.round(r.bottom + 6) + 'px';
+      m.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px';
+      document.body.append(m);
+      setTimeout(() => document.addEventListener('mousedown', function off(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('mousedown', off, true); } }, true));
     });
-    row.append(mm);
+    row.append(more);
     head.append(row);
     const goal = (kind?.art === 'ziel' && kind.ziel) || rm?.goal || p.stage?.goal || '';
     if (goal) {
@@ -326,9 +344,32 @@
         s.title = `${ph.done}/${ph.total} Schritte${ph.when ? ' · ' + ph.when : ''}`;
         segs.append(s);
       });
+      // W27/W28: Klick auf die Etappenleiste öffnet die Roadmap
+      segs.classList.add('plink');
+      segs.title = 'Roadmap öffnen';
+      segs.addEventListener('click', () => window.UBRoadmap?.project(p.name));
       head.append(segs);
     }
     w.append(head);
+
+    // W28 (Rami 22.12.): fertige Projekte als ruhige Abschluss-Ansicht – Endstand ✓, was erledigt wurde, Links
+    if (status === 'Fertig' && !showProject.full?.[name]) {
+      const fin = el('section', 'pfinal');
+      fin.append(el('div', 'pfinalTop', '✓ Abgeschlossen'));
+      if (goal) fin.append(el('p', 'pfinalGoal', goal.replace(/^\((Vorschlag Claude|Endstand noch offen)\)\s*/i, '')));
+      fin.append(el('div', 'small muted', rm?.phases.length ? `${rm.phases.length} Etappen · ${rm.phases.reduce((s, x) => s + x.done, 0)} Schritte erledigt` : `${p.done} Aufgaben erledigt`));
+      const doneList = el('div', 'pfinalList');
+      const steps = rm?.phases.length ? rm.phases.flatMap((ph) => ph.steps.filter((s) => s.done).map((s) => s.text)) : [];
+      for (const t of steps.slice(-12)) doneList.append(el('div', 'pfinalStep', '✓ ' + t));
+      if (steps.length) fin.append(doneList);
+      const acts = el('div', 'pfinalActs');
+      const rmb = el('button', 'btn small', 'Roadmap ansehen'); rmb.onclick = () => window.UBRoadmap?.project(p.name);
+      const full = el('button', 'btn small', 'Alle Bausteine zeigen'); full.onclick = () => { (showProject.full ||= {})[name] = true; showProject(name); };
+      acts.append(rmb, full);
+      fin.append(acts);
+      w.append(fin);
+      return;
+    }
 
     // ---- Projekt-Hub (Phase 15): frei aufgebaute Bausteine je Projekt ----
     const next = (p.next || rm?.next || '').replace(/^▶\s*(Jetzt:)?\s*/, '').replace(/\*\*/g, '').replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, (m, a, b) => b || a.split('/').pop());

@@ -564,9 +564,6 @@ html[data-theme="swiss"] .bcol { background: none; border: 0; border-top: 5px so
 .blast { font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
 .blast::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line2); }
 .blast.hot::before { background: var(--ok); } .blast.warm::before { background: var(--warn); }
-.bspark { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 14px; margin-left: auto; }
-.bspark i { width: 3px; background: var(--cc); border-radius: 1px; opacity: .85; }
-.bspark i.z { background: var(--line); }
 .btag { font-size: 10.5px; font-weight: 600; background: var(--panel); color: var(--muted); padding: 1px 7px; border-radius: 999px; }
 .bmore { background: none; border: 1px dashed var(--line2); color: var(--muted); border-radius: min(var(--radius), 12px); padding: 8px; cursor: pointer; font-size: 12.5px; }
 .bmore:hover { color: var(--text); border-color: var(--text); }

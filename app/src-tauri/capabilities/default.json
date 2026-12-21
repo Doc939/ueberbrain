@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Hauptfenster",
-  "windows": ["main"],
+  "windows": ["main", "vista*"],
   "permissions": ["core:default", "core:window:allow-request-user-attention", "dialog:allow-open"]
 }

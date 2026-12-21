@@ -67,9 +67,8 @@
     if (!wrap) return;
     wrap.innerHTML = '';
     const head = el('div', 'bhead');
-    const open = B.projects.reduce((s, p) => s + (info[p.name]?.open || 0), 0);
     const t = el('div', 'btitle');
-    t.append(el('h1', null, 'Projekte'), el('span', 'muted', `${B.projects.length} Projekte · ${open} offene Aufgaben` + (B.ideas.length ? ` · ${B.ideas.length} ausgearbeitete Ideen` : '')));
+    t.append(el('h1', null, 'Projekte')); // W25: Zählzeile weg, Anzahl steht an den Filtern
     const search = el('input', 'bsearch');
     search.type = 'search';
     search.placeholder = 'Projekt suchen …';
@@ -151,9 +150,17 @@
     const total = i.open + i.done;
     const k = window.OrdoKinds?.get(name);
     if (k) top.insertBefore(Object.assign(el('span', 'bkindic', window.OrdoKinds.ICON[k.art]), { title: window.OrdoKinds.LABEL[k.art] }), top.firstChild.nextSibling);
-    if (total && window.OrdoRing) {
-      // E2 „mehr sehen“: Ring statt Balken + Zahlenzeile; Details beim Darüberfahren
-      top.append(window.OrdoRing(Math.round((i.done / total) * 100), { size: 40, title: `${i.done}/${total} erledigt · ${i.open} offen` }));
+    const st = i.stage, rmN = st?.steps_total || 0;
+    if ((total || i.roadmap) && window.OrdoRing) {
+      // E2: Ring statt Balken · W27 (Rami 22.12.): Ring zählt die Roadmap-Schritte (ohne Roadmap: TASKS), Klick öffnet die Roadmap
+      const pct = rmN ? Math.round((st.steps_done / rmN) * 100) : total ? Math.round((i.done / total) * 100) : 0;
+      const tip = (rmN ? `Roadmap: ${st.steps_done}/${rmN} Schritte · Etappe ${st.cur}/${st.total}` : `${i.done}/${total} Aufgaben erledigt · ` + (i.roadmap ? 'Roadmap noch ohne Etappen' : 'noch keine Roadmap')) + ' · Klick: Roadmap';
+      const ring = window.OrdoRing(pct, { size: 40, title: tip });
+      ring.classList.add('bring');
+      ring.setAttribute('role', 'button');
+      ring.addEventListener('pointerdown', (e) => e.stopPropagation());
+      ring.addEventListener('click', (e) => { e.stopPropagation(); window.UBRoadmap?.project(name); });
+      top.append(ring);
     } else if (total) {
       const bar = el('div', 'bbar');
       const f = el('i');
@@ -166,7 +173,7 @@
     const nx = c.lastChild; if (nx?.classList.contains('bnext')) nx.title = nx.textContent;
     const foot = el('div', 'bfoot');
     const last = el('span', 'blast ' + fresh(p.last_days), ago(p.last_days));
-    foot.append(last, spark(p.activity.slice(0, 14)));
+    foot.append(last); // W26: Mini-Aktivitätsbalken weg
     const ki = kiCount(name);
     if (ki) foot.append(el('span', 'btag', `${ki} KI`));
     if (p.sources) foot.append(el('span', 'btag', `${p.sources} Quellen`));
@@ -181,19 +188,6 @@
     c.title = 'Klick: Mindmap öffnen · in eine andere Spalte ziehen: als Projekt starten';
     c.addEventListener('pointerdown', (e) => startDrag(e, c, { idea }));
     return c;
-  }
-
-  function spark(days) {
-    const s = el('span', 'bspark');
-    s.title = 'letzte 14 Tage';
-    const max = Math.max(1, ...days);
-    for (const v of [...days].reverse()) {
-      const b = el('i');
-      b.style.height = v ? 3 + Math.round((v / max) * 11) + 'px' : '2px';
-      if (!v) b.className = 'z';
-      s.append(b);
-    }
-    return s;
   }
 
   // ---------- Ziehen ----------
