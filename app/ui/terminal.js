@@ -1029,6 +1029,12 @@
 
   const usageApi = {
     limits: (name) => limitsOf(usage[name] || { lines: [] }),
+    // W23: für das Verbrauchsfenster oben rechts
+    reset: (x) => resetText(x),
+    at: (name) => usage[name]?.limits?.at || null,
+    empty: (name) => { const u = usage[name]; return !!(profiles.find((p) => p.name === name)?.status === 'kontingent' || (u?.quota && Date.now() - u.quota < 5 * 3600e3)); },
+    refresh: async () => { await Promise.all([pollCodex(true), pollGemini()]); window.UBMini?.(); },
+    open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); },
     gemini: () => { const u = usage.Gemini; const t = u?.day?.date === today() ? u.day : null; return t ? (window.UBLang?.lang === 'en' ? `today ${t.n} ${t.n === 1 ? 'request' : 'requests'}` : `heute ${t.n} ${t.n === 1 ? 'Anfrage' : 'Anfragen'}`) : ''; },
   };
   // Für den Gruppenchat (group.js): Zustand lesen, Nachricht an eine laufende KI schicken – startet nie selbst

@@ -1200,3 +1200,34 @@ dialog.vwf .wfgrip{cursor:grab;padding-top:9px;opacity:.55;user-select:none;lett
 dialog.vwf .wfgrip:hover{opacity:1}
 dialog.vwf .wffoot{margin-top:18px;gap:8px}
 dialog.vwf .wffoot .spacer{flex:1}
+/* W23 Verbrauchsfenster unter der Kontingent-Anzeige */
+.upop{position:fixed;z-index:400;width:min(340px,92vw);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:#0f2428;color:#fff;border:1px solid #ffffff2e;box-shadow:0 18px 60px #0009}
+.upop .uphead{font-weight:650;font-size:14px;padding:2px 4px 4px}
+.upop .upki{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit;background:#ffffff0f;border:1px solid #ffffff1f;border-radius:14px;padding:10px 12px;cursor:pointer}
+.upop .upki:hover{background:#ffffff1c}
+.upop .upki.bad{border-color:#f87171aa;background:#f871711a}
+.upop .uptop{display:flex;align-items:center;gap:8px}
+.upop .uptop i{width:9px;height:9px;border-radius:50%}
+.upop .upbad{margin-left:auto;font-size:12px;color:#fca5a5;font-weight:600}
+.upop .uprow{display:grid;grid-template-columns:minmax(60px,auto) 1fr auto;column-gap:8px;align-items:center;font-size:12.5px}
+.upop .uprow small{grid-column:1/-1;opacity:.65;font-size:11.5px}
+.upop .uprow .tsbar{display:block;height:7px;border-radius:9px;background:#ffffff24;overflow:hidden}
+.upop .uprow .tsbar i{display:block;height:100%;background:#a2edc5;border-radius:inherit}
+.upop .uprow .tsbar i.mid{background:#fbbf24}
+.upop .uprow .tsbar i.hi{background:#f87171}
+.upop .upline{font-size:12.5px}
+.upop .muted{opacity:.6}
+.upop>.btn{align-self:flex-end}
+#umini{cursor:pointer}
+/* W24 (Rami 21.12.): Startseite kompakter – Datum/Affirmation näher, „Anpassen“ in die Affirmationszeile */
+html body.vistaHome #note .dash>section.w:first-child{padding-bottom:4px}
+html body.vistaHome #note .dash>section.w:first-child .jv{gap:2px}
+html body.vistaHome #note .dash>section.w:first-child .vclock{margin-bottom:0}
+html body.vistaHome #note .dash>section.w:first-child .jvaff{margin-top:2px}
+html body.vistaHome #note .today{position:relative}
+html body.vistaHome #note .today>.vtools{position:absolute;right:0;top:-58px;margin:0;z-index:5}
+html body.vistaHome #note .today{padding-top:28px}
+@media (max-width:780px){
+ html body.vistaHome #note .today{padding-top:0}
+ html body.vistaHome #note .today>.vtools{position:static}
+}

@@ -46,7 +46,7 @@
       if (x.used >= 90) fill.className = 'hi'; else if (x.used >= 70) fill.className = 'mid';
       bar.append(fill);
       m.append(dot, el('b', null, name), bar, el('span', null, x.used + ' %'));
-      m.title = `${name}: ${x.used} % deines Abo-Kontingents verbraucht (${x.label}) · Klick: Details`;
+      m.title = `${name}: ${x.used} % deines Abo-Kontingents verbraucht (${x.label}) · Klick: Verbrauch aller KIs`;
       box.append(m);
     }
     const g = T.gemini();
@@ -60,7 +60,60 @@
     }
   }
   window.UBMini = mini;
-  $('umini')?.addEventListener('click', () => document.querySelector('.panelBtn[data-panel="orders"]')?.click());
+  // W23 (Rami 21.12.): Klick öffnet ein kleines Verbrauchsfenster direkt darunter – man bleibt auf der Seite
+  let pop = null;
+  function closePop() { pop?.remove(); pop = null; document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', esc, true); }
+  const outside = (e) => { if (pop && !pop.contains(e.target) && !$('umini')?.contains(e.target)) closePop(); };
+  const esc = (e) => { if (e.key === 'Escape') closePop(); };
+  function drawPop() {
+    const T = window.UBTerminal?.usage;
+    if (!pop || !T) return;
+    pop.innerHTML = '';
+    pop.append(el('div', 'uphead', 'Verbrauch der KIs'));
+    const COL = { Claude: '#d27e99', Codex: '#98bb6c', Gemini: '#7e9cd8' };
+    for (const name of ['Claude', 'Codex', 'Gemini']) {
+      const card = el('button', 'upki');
+      card.type = 'button';
+      card.title = name + ' im Terminal öffnen';
+      card.onclick = () => { closePop(); T.open(name); };
+      const top = el('div', 'uptop'), dot = el('i');
+      dot.style.background = COL[name];
+      top.append(dot, el('b', null, name));
+      const empty = T.empty(name);
+      if (empty) { top.append(el('span', 'upbad', 'Kontingent leer')); card.classList.add('bad'); }
+      card.append(top);
+      if (name === 'Gemini') {
+        card.append(el('div', 'upline', T.gemini() || 'Heute noch keine Anfrage'));
+      } else {
+        const lim = T.limits(name);
+        if (!lim.length) card.append(el('div', 'upline muted', 'Noch kein Stand – kommt nach der ersten Antwort'));
+        for (const x of lim) {
+          const row = el('div', 'uprow'), bar = el('span', 'tsbar'), fill = el('i');
+          fill.style.width = Math.min(100, x.used) + '%';
+          if (x.used >= 90) { fill.className = 'hi'; card.classList.add('bad'); } else if (x.used >= 70) fill.className = 'mid';
+          bar.append(fill);
+          row.append(el('span', 'uplab', x.label), bar, el('b', null, x.used + ' %'), el('small', null, T.reset(x)));
+          card.append(row);
+        }
+        const at = T.at(name);
+        if (at) card.append(el('div', 'upline muted', 'Stand ' + new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })));
+      }
+      pop.append(card);
+    }
+    const ref = el('button', 'btn small', 'Aktualisieren');
+    ref.onclick = async () => { ref.disabled = true; ref.textContent = 'Lädt …'; await T.refresh(); drawPop(); };
+    pop.append(ref);
+  }
+  $('umini')?.addEventListener('click', () => {
+    if (pop) return closePop();
+    pop = el('div', 'upop');
+    document.body.append(pop);
+    const r = $('umini').getBoundingClientRect();
+    pop.style.top = Math.round(r.bottom + 8) + 'px';
+    pop.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px';
+    drawPop();
+    setTimeout(() => { document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', esc, true); });
+  });
   setTimeout(mini, 500);
 
   // ---------- Kleinkram ----------
