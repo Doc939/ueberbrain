@@ -26,9 +26,7 @@
     if ($('inboxBtn')) $('inboxBtn').title = n ? `Inbox – ${n} zum Einsortieren` : 'Inbox – leer';
   }
   $('inboxBtn')?.addEventListener('click', () => window.UBJarvis?.inbox());
-  setTimeout(inboxCount, 1200);
-  setInterval(inboxCount, 60000);
-  window.addEventListener('focus', inboxCount);
+  // W15: Zähler kommt jetzt aus eingang.js (sort_queue)
 
   // ---------- Entwickler-Bereich (W6): nur mit Entwicklermodus ----------
   const devOn = () => LS.get('ub.dev', '0') === '1';

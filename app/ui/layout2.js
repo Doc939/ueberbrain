@@ -79,7 +79,7 @@
   const check = () => {
     if (dock.hidden || !sideOpen()) return;
     const rail = $('rail').offsetWidth, side = $('side').offsetWidth, d = dock.offsetWidth || 520;
-    if (window.innerWidth - rail - side - d < 640) { $('sideBtn').click(); window.UBPanels?.toast?.('Notizen eingeklappt, damit die Mitte Platz hat (Strg+B holt sie zurück)'); }
+    if (window.innerWidth - rail - side - d < 640) { document.body.classList.add('noside'); localStorage.setItem('ub.side', '0'); window.dispatchEvent(new Event('resize')); window.UBPanels?.toast?.('Notizen eingeklappt, damit die Mitte Platz hat (Strg+B holt sie zurück)'); }
   };
   new MutationObserver(check).observe(dock, { attributes: true, attributeFilter: ['hidden'] });
   setTimeout(check, 400);
@@ -123,22 +123,34 @@
   // W5 (Rami 21.12.): Terminal mittig und hervorgehoben: Start · Projekte · Todos · Terminal · Ideen · Vault · Einstellungen
   const term = rail.querySelector('#termBtn'), ideas = rail.querySelector('.panelBtn[data-panel="ideas"]');
   if (term && ideas) { ideas.before(term); term.classList.add('railTerm'); }
-  // R23: „Vault“ = Notizen + Graph auf einer Seite, Umschalter Liste | Graph im Kopf der Seitenleiste
-  (function vaultToggle() {
-    const head = document.querySelector('#side header'), ttl = document.querySelector('#side .sidettl');
-    if (!head || head.querySelector('.vaultSeg')) return;
-    if (ttl) ttl.textContent = 'Vault';
-    const seg = document.createElement('div'); seg.className = 'vaultSeg';
-    const mk = (label, graph) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.graph = graph ? '1' : ''; b.addEventListener('click', () => { const open = !document.getElementById('graphView').hidden; if (open !== graph) document.getElementById('graphBtn').click(); sync(); }); return b; };
-    const sync = () => { const open = !document.getElementById('graphView').hidden; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', !!b.dataset.graph === open)); };
-    seg.append(mk('Liste', false), mk('Graph', true));
-    ttl ? ttl.after(seg) : head.prepend(seg);
-    // Im Graph: Weg zurück zur Liste, und „Vault“ in der Leiste bleibt markiert
-    const gv = document.getElementById('graphView');
-    const back = document.createElement('button'); back.type = 'button'; back.className = 'vaultBack'; back.textContent = '← Liste';
-    back.addEventListener('click', () => { document.getElementById('graphBtn').click(); if (document.body.classList.contains('noside')) document.getElementById('sideBtn').click(); });
-    gv.append(back);
-    new MutationObserver(() => { sync(); document.getElementById('sideBtn').classList.toggle('on', !gv.hidden || !document.body.classList.contains('noside')); }).observe(gv, { attributes: true, attributeFilter: ['hidden'] });
+  // W11 (Rami 21.12.): „Vault“ öffnet den Graphen als eigene Seite; dort klappt „Notizen“ die Dateiliste als Pop-up auf
+  (function vaultPage() {
+    const side = document.getElementById('sideBtn'), graph = document.getElementById('graphBtn'), gv = document.getElementById('graphView');
+    const ttl = document.querySelector('#side .sidettl');
+    if (!side || !graph || !gv) return;
+    if (ttl) ttl.textContent = 'Notizen';
+    // Symbol wie bei Obsidian: Graph statt Dokument
+    const gs = graph.querySelector('svg'), ss = side.querySelector('svg'); if (gs && ss) ss.replaceWith(gs.cloneNode(true));
+    side.title = 'Vault';
+    // Liste direkt umschalten (ein click() auf denselben Knopf während seines eigenen Klicks wird vom Browser verschluckt)
+    const setList = (show) => { document.body.classList.toggle('noside', !show); localStorage.setItem('ub.side', show ? '1' : '0'); window.dispatchEvent(new Event('resize')); sync(); };
+    const toggleList = () => setList(!listOpen());
+    const listOpen = () => !document.body.classList.contains('noside');
+    side.addEventListener('click', (e) => {
+      e.stopImmediatePropagation();
+      if (gv.hidden) { setList(false); graph.click(); } else if (listOpen()) { toggleList(); } else { graph.click(); }
+    }, true);
+    document.getElementById('sideClose')?.addEventListener('click', (e) => { e.stopImmediatePropagation(); setList(false); }, true);
+    // Knopf „Notizen“ sitzt in der Leiste des Graphen (neben Projekte | Alle Notizen), nicht über der Liste
+    const notes = document.createElement('button'); notes.type = 'button'; notes.className = 'gbtn vaultNotes'; notes.textContent = '☰ Notizen-Liste';
+    notes.title = 'Notizen-Liste als Pop-up öffnen oder schließen (Strg+B)';
+    notes.addEventListener('click', toggleList);
+    const place = () => { const bar = document.getElementById('graphBar'); if (bar && !bar.contains(notes)) bar.append(notes); };
+    new MutationObserver(place).observe(gv, { childList: true, subtree: true });
+    place();
+    const sync = () => { side.classList.toggle('on', !gv.hidden); notes.classList.toggle('on', listOpen()); };
+    new MutationObserver(sync).observe(gv, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     sync();
   })();
   rail.querySelectorAll('.rl').forEach((b) => {
@@ -158,6 +170,7 @@
     t.setAttribute('aria-label', t.title);
     window.dispatchEvent(new Event('resize'));
   }
-  set(localStorage.getItem(KEY) !== '0');
-  t.addEventListener('click', () => set(!document.body.classList.contains('railLabels')));
+  // W5c (Rami 21.12.): nur noch die schmale Leiste mit Terminal-Kreis; Namen als Hinweis beim Drüberfahren
+  set(false);
+  t.remove();
 })();

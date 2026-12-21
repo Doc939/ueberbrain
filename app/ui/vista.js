@@ -157,7 +157,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)repaint()}
 new MutationObserver(repaint).observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});
 const bar=one('#bar'),rail=one('#rail'),note=one('#note');
 const brand=node('button','vistaBrand');brand.innerHTML=one('.ordomark').outerHTML+'Ordo';brand.onclick=()=>window.UBPanels.home();bar.prepend(brand);
-const homeInfo=await window.__TAURI__.core.invoke('home').catch(()=>({}));const owner=homeInfo.owner||'';const profile=node('button','vistaProfile',(owner.match(/\b\p{L}/gu)||['⚙']).slice(0,2).join('').toUpperCase());profile.title='Einstellungen';profile.onclick=()=>one('#settingsBtn').click();bar.append(profile);
+const homeInfo=await window.__TAURI__.core.invoke('home').catch(()=>({}));const owner=homeInfo.owner||'';const profile=node('button','vistaProfile',(owner.match(/\b\p{L}/gu)||['⚙']).slice(0,2).join('').toUpperCase());profile.title='Einstellungen';profile.onclick=()=>one('#settingsBtn').click();profile.hidden=true; // W10 (Rami 21.12.): Profil-Knopf oben gestrichen (doppelt zum Zahnrad)
 const narrow=matchMedia('(max-width:1190px)');
 const labelSearch=()=>{one('#q').placeholder=narrow.matches?'Suchen':'Suchen …'};
 narrow.addEventListener('change',labelSearch);labelSearch();
@@ -280,8 +280,17 @@ function home(today){
   tiles.append(row)
  }
  focus(card);syncStars();
- const left=one('.tleft',today);if(left&&!one('.trow',left)&&!one('button',left))left.hidden=true;
- right.hidden=true;today.append(card);window.Vista.home(today,list,card) // R12: list bleibt unangehängt
+ // W13 (Rami 21.12.): Pending und Todos im Fokus werden eigene Bausteine (Inhalt kommt weiter aus home.js)
+ const left=one('.tleft',today),extra={};
+ if(left){
+  const pend=node('section','homeBox pendBox'),wait=one('.twait',left);
+  pend.append(node('div','homeBoxHead','Pending'));if(wait)pend.append(wait);extra.pending=pend;
+  const todo=node('section','homeBox todoBox'),lab=[...left.children].find(c=>c.matches('.rlabel'));
+  todo.append(node('div','homeBoxHead',lab?.textContent||'Todos im Fokus'));lab?.remove();
+  for(const c of [...left.children])if(!c.matches('.pflege'))todo.append(c);
+  extra.fokustodos=todo;
+ }
+ right.hidden=true;today.append(card);window.Vista.home(today,list,card,extra) // R12: list bleibt unangehängt
  clock(today);
 }
 // W3 (Rami 21.12.): schmale Zeile mit Datum + Uhrzeit oben auf Start, läuft live mit

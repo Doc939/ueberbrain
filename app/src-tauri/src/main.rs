@@ -4590,6 +4590,41 @@ fn inbox() -> Result<InboxView, String> {
     Ok(inbox_view_in(&vault_root()?))
 }
 
+// W15 (Rami 21.12.): Was Ordo direkt in den Vault schreibt, trägt „(von Ordo …)“. Ordo zählt diese Einträge ohne KI;
+// die KI sortiert sie auf Knopfdruck ein und entfernt danach die Marke. Aufträge an KIs (**Name**:) und Erledigtes zählen nicht.
+#[derive(Serialize)]
+struct SortItem { rel: String, text: String }
+
+fn sort_marked(line: &str) -> bool {
+    let t = line.trim_start();
+    t.starts_with("- ") && t.contains("(von Ordo") && !t.starts_with("- [x]") && !t.starts_with("- [X]") && !t.contains("**:")
+        && !t.contains(TAKEN_MARK.trim_start())
+}
+
+fn sort_queue_in(root: &Path) -> Vec<SortItem> {
+    let l = lay(root);
+    // Die Inbox ist per Definition unsortiert: dort zählt jeder Eintrag, auch ohne Marke.
+    let mut out: Vec<SortItem> = inbox_view_in(root).items.into_iter().map(|i| SortItem { rel: l.inbox.clone(), text: i.raw }).collect();
+    let mut rels = vec![l.todo.clone(), l.ideas.clone()];
+    if let Ok(rd) = fs::read_dir(root.join(&l.projects)) {
+        let mut ps: Vec<_> = rd.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        ps.sort();
+        for p in ps { rels.push(format!("{}/{p}/TASKS.md", l.projects)); }
+    }
+    for rel in rels {
+        let Ok(src) = fs::read_to_string(root.join(&rel)) else { continue };
+        for line in src.lines().filter(|x| sort_marked(x)) {
+            out.push(SortItem { rel: rel.clone(), text: line.trim().to_string() });
+        }
+    }
+    out
+}
+
+#[tauri::command]
+fn sort_queue() -> Result<Vec<SortItem>, String> {
+    Ok(sort_queue_in(&vault_root()?))
+}
+
 /// Einen Inbox-Eintrag einsortieren: kind = todo | idee | projekt | weg. Die Zeile verlässt die Inbox.
 fn inbox_move_in(root: &Path, raw: &str, kind: &str, target: &str, text: &str, today: &str) -> Result<String, String> {
     let ip = root.join(&lay(&root).inbox);
@@ -4756,7 +4791,7 @@ fn main() {
             ki_installed,
             npm_installed,
             vault_info, tree, open_note, resolve, search, graph, backlinks,
-            tasks, toggle_task, star_task, projects, ideas, idea_to_project, idea_for, new_task, new_idea, new_project,
+            tasks, toggle_task, star_task, projects, ideas, idea_to_project, idea_for, sort_queue, new_task, new_idea, new_project,
             orders, add_order, set_order, run_order,
             setup_info, setup_vault, setup_prompts, setup_check, rules_update, personal, open_link, update_check, update_install, layout_info, home, capture,
             idea_mindmap, project_mindmap, mindmap_load, mindmap_save, mindmap_ai, mindmap_to_project,
@@ -5658,6 +5693,9 @@ Text
         assert_eq!(star_line("- [ ] Zahnarzt", true).as_deref(), Some("- [ ] Zahnarzt \u{2B50}"));
         assert_eq!(star_line("- [ ] Zahnarzt \u{2B50}", false).as_deref(), Some("- [ ] Zahnarzt"));
         assert_eq!(star_line("- [x] fertig", true), None);
+        assert!(sort_marked("- [ ] Neu (von Ordo, 21.12.)") && sort_marked("- Idee (von Ordo, 2026-12-21) → für [[Ordo]]"));
+        assert!(!sort_marked("- [x] Fertig (von Ordo, 21.12.)") && !sort_marked("- [ ] **Codex**: Lege x an (von Ordo, 03.12.)") && !sort_marked("- Alt ohne Marke"));
+        assert!(!sort_marked("- Idee (von Ordo, 21.12.) → Aufgabe in [[Ordo]] (21.12.)"));
         assert_eq!(idea_for_line("- Dunkelmodus (von Ordo, 2026-12-21)", "Ordo", false, ""), "- Dunkelmodus (von Ordo, 2026-12-21) → für [[Ordo]]");
         assert_eq!(idea_for_line("- A → für [[Ordo]]", "Knowzy", false, ""), "- A → für [[Knowzy]]");
         assert_eq!(idea_for_line("- A → für [[Ordo]]", "Ordo", true, "2026-12-21"), "- A → Aufgabe in [[Ordo]] (2026-12-21)");

@@ -37,26 +37,46 @@ function ask(title,placeholder,done,initial=''){
 }
 let projects=[],current=read('activeProject','Ordo'),active,solo=null;
 if(location.hash.startsWith('#block='))try{solo=JSON.parse(decodeURIComponent(location.hash.slice(7)))}catch{}
-const make=(t,w=6)=>({t,w,id:uid()});
+const make=(t,w=6,extra={})=>({t,w,id:uid(),...extra});
 const typeOf=n=>{const t=read('type.'+n,'Projekt');return t==='Werkstatt'?'Projekt':t};
 const layouts={
- Home:[['focus',12]],
+ Home:[['pending',8,{x:0,y:0,rows:5}],['focus',4,{x:8,y:0,rows:15}],['fokustodos',8,{x:0,y:5,rows:10}]], // W13
  Projekt:[['next',7],['progress',5],['tasks',6],['resources',6],['stand',6],['dateien',6],['notepad',6]],
  Produkt:[['next',7],['progress',5],['tasks',6],['resources',6],['stand',6],['skills',6],['commands',6],['dateien',6],['notepad',6]]
 };
 // W2 (Rami 21.12.): doppelte Bausteine fallen weg; „Aufgaben nach Etappen“ (weg) wird zu „Aufgaben“ (tasks)
 const DROP=new Set(['goals','affirm','handover','ki','home_focus','home_agents','home_warnings','home_pulse','home_important']);
 const tidy=list=>{const out=[];for(const i of list){const t=i.t==='weg'?'tasks':i.t;if(DROP.has(t)||(t==='tasks'&&out.some(x=>x.t==='tasks')))continue;out.push(t===i.t?i:{...i,t})}return out};
-const makeLayout=type=>tidy((layouts[type]||UBHub.PRESETS[type].map(b=>[b.t,b.w])).map(([t,w])=>make(t,w)));
+const makeLayout=type=>placeAll(tidy((layouts[type]||UBHub.PRESETS[type].map(b=>[b.t,b.w,{x:b.x,y:b.y,rows:b.h}])).map(([t,w,extra])=>make(t,w,extra))));
+// W14 (Rami 21.12.): freies Raster mit Lücken – 12 Spalten, Zeilen à ROW px; jeder Baustein hat x, y, w (Spalten) und rows (Zeilen)
+const ROW=40,BASIC=['list','focus','pending','fokustodos'];
+const ROWDEF={focus:15,pending:5,fokustodos:10,next:5,progress:5,tasks:9,stand:7,notepad:8,dateien:7};
+const hits=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.rows&&b.y<a.y+a.rows;
+function placeAll(list){ // fehlende Positionen der Reihe nach vergeben (alte Anordnungen), Überlappung nach unten schieben
+ const out=[];let cx=0,cy=0,rh=0;
+ for(const i of list){
+  i.w=Math.max(2,Math.min(12,Math.round(+i.w||6)));
+  if(!(i.rows>=2))i.rows=i.h?Math.max(3,Math.round((i.h+16)/56)):(ROWDEF[i.t]||7);
+  delete i.h;
+  if(!(Number.isInteger(i.x)&&Number.isInteger(i.y))){if(cx+i.w>12){cx=0;cy+=rh;rh=0}i.x=cx;i.y=cy;cx+=i.w;rh=Math.max(rh,i.rows)}
+  i.x=Math.max(0,Math.min(12-i.w,i.x));i.y=Math.max(0,i.y);
+  while(out.some(o=>hits(o,i)))i.y++;
+  out.push(i)
+ }
+ return out;
+}
+// Nur verschieben, was im Weg ist: andere rutschen gerade so weit nach unten, dass nichts überlappt
+function resolve(list,moved){const others=list.filter(o=>o!==moved).sort((a,b)=>a.y-b.y||a.x-b.x),placed=[moved];for(const o of others){let h;while((h=placed.filter(p=>hits(p,o))).length)o.y=Math.max(...h.map(p=>p.y+p.rows));placed.push(o)}}
+function freeSpot(list,w,rows){for(let y=0;y<500;y++)for(let x=0;x+w<=12;x++){const t={x,y,w,rows};if(!list.some(o=>hits(o,t)))return t}return {x:0,y:0,w,rows}}
 const catalog={list:'Aktive Projekte',focus:'Projekte im Fokus',progress:'Fortschritt',notepad:'Notiz',resources:'Ergebnisse',skills:'Skills',commands:'Befehle',sessions:'Chats & Terminal',prompts:'Prompts',schedule:'Tagesplan',links:'Webseiten',photos:'Bilder',monitor:'Ordo Mobil'};
-function mount({host,p,fill,list,card}){
+function mount({host,p,fill,list,card,extra}){
  const home=!!list,scope=home?'home':'project:'+p.name,k='layout.'+scope;
  if(solo&&solo.scope!==scope){if(home)openProject(solo.scope.slice(8));return}
  if(!home){current=p.name;if(!solo)save('activeProject',current)}
  host.dataset.ready='1';
  const names={...catalog};
  if(home){
-  delete names.list;
+  delete names.list;names.pending='Pending';names.fokustodos='Todos im Fokus'; // W13
   for(const [t,b] of Object.entries(UBHome.types))if(!['today','greet','note','jarvis'].includes(t)&&!DROP.has('home_'+t))names['home_'+t]=b.name;
  }else{
   delete names.list;delete names.focus;
@@ -65,7 +85,15 @@ function mount({host,p,fill,list,card}){
  const source=()=>home?projects.find(x=>x.name===current)||projects[0]:p;
  const preset=()=>home?'Home':typeOf(p.name);
  const raw=read(k,null)??makeLayout(preset());
- let items=tidy(raw.filter(i=>i.t!=='home_jarvis'&&!(home&&i.t==='list'))),editing=false,stack=[]; // R12: „Aktive Projekte“ nicht mehr auf Start
+ let items=tidy(structuredClone(raw).filter(i=>i.t!=='home_jarvis'&&!(home&&i.t==='list'))),editing=false,stack=[]; // R12: „Aktive Projekte“ nicht mehr auf Start
+ if(!home)items=items.filter(i=>!['pending','fokustodos'].includes(i.t));
+ // W13: alte Start-Anordnung (ohne Positionen) → Pending + Todos im Fokus kommen als Bausteine dazu
+ if(home&&extra&&!read('w13home',false)&&!items.some(i=>['pending','fokustodos'].includes(i.t))){save('w13home',true);
+  const base=makeLayout('Home'),f=items.find(i=>i.t==='focus');
+  if(f)Object.assign(base.find(i=>i.t==='focus'),{id:f.id,title:f.title,color:f.color});
+  items=[...base,...items.filter(i=>!BASIC.includes(i.t))];
+ }
+ items=placeAll(items);
  // Jede Änderung zusätzlich als Datei im Vault (<Hub>/Vista/…json), damit sie Neuinstallation und andere Geräte übersteht.
  const store=()=>{save(k,items);call("vista_layout_save",{scope,data:JSON.stringify(items)}).catch(e=>toast("Anordnung nicht im Vault gespeichert: "+e,true))};
  if(!read(k,null))save(k,items);else if(JSON.stringify(items)!==JSON.stringify(raw))store(); // W2: gestrichene Kacheln still entfernen
@@ -75,17 +103,19 @@ function mount({host,p,fill,list,card}){
  const title=i=>i.title||names[i.t]||i.t;
  const change=(fn,scroll)=>{stack.push(structuredClone(items));if(stack.length>40)stack.shift();fn();store();render();if(scroll)requestAnimationFrame(()=>$('#'+scroll,grid)?.scrollIntoView({block:'nearest'}))};
  const remove=i=>change(()=>items.splice(items.indexOf(i),1));
- const move=(i,to)=>{to=Math.min(items.length-1,Math.max(0,to));if(to!==items.indexOf(i))change(()=>{items.splice(items.indexOf(i),1);items.splice(to,0,i)},'b'+i.id)};
- const add=(t,at=items.length,settings={})=>{
- const i=Object.assign(make(t),settings);if(home&&catalog[t]&&!['list','focus'].includes(t))i.src=source().name;if(t==='notepad'&&items.some(x=>x.t===t))i.copy=true;if(['list','focus'].includes(t)&&items.some(x=>x.t===t))return;
- change(()=>items.splice(at,0,i),'b'+i.id)};
+ const nudge=(i,dx,dy)=>change(()=>{i.x=Math.max(0,Math.min(12-i.w,i.x+dx));i.y=Math.max(0,i.y+dy);resolve(items,i)},'b'+i.id);
+ const sizeOf=t=>({w:t==='focus'?4:BASIC.includes(t)?8:6,rows:ROWDEF[t]||7});
+ const add=(t,pos=null,settings={})=>{
+ const i=Object.assign(make(t),settings);if(home&&catalog[t]&&!BASIC.includes(t))i.src=source().name;if(t==='notepad'&&items.some(x=>x.t===t))i.copy=true;if(BASIC.includes(t)&&items.some(x=>x.t===t))return;
+ const z=sizeOf(t);Object.assign(i,z,pos?{x:Math.max(0,Math.min(pos.x,12-z.w)),y:pos.y}:freeSpot(items,z.w,z.rows));
+ change(()=>{items.push(i);resolve(items,i)},'b'+i.id)};
  function suggest(){
    const {inner,d}=dialog('Was möchtest du erreichen?'),goal=field('Zum Beispiel fünf Videos aus einer Quelle schneiden','','textarea'),out=el('div','vstack');
    inner.append(sub(source().name+' · Lokaler Vorschlag anhand von Ziel und Projekttyp'),goal,btn('Vorschlag anzeigen',()=>{
     const s=goal.value.trim();if(!s)return goal.focus();
     const t=/skill/i.test(s)?'skills':/webseite|link/i.test(s)?'links':/bild|foto/i.test(s)?'photos':/chat|terminal/i.test(s)?'sessions':/aufgab|todo|plan/i.test(s)?(home?'home_todos':'tasks'):/status|fortschritt/i.test(s)?'progress':/datei|ergebnis/i.test(s)?'resources':'notepad';
     const count=Math.max(1,Math.min(20,Number(s.match(/\d+/)?.[0]||5)));
-    out.replaceChildren(el('strong','','Meinst du „'+title({t})+'“?'),sub(source().path+' · '+s),btn('Baustein hinzufügen',()=>{add(t,items.length,{goal:s,count});d.close()},'vb solid'));
+    out.replaceChildren(el('strong','','Meinst du „'+title({t})+'“?'),sub(source().path+' · '+s),btn('Baustein hinzufügen',()=>{add(t,null,{goal:s,count});d.close()},'vb solid'));
    }),out);
  }
  function options(i){
@@ -95,55 +125,68 @@ function mount({host,p,fill,list,card}){
   for(const c of ['#329b80','#fbad65','#6999df','#e68494','#9781cf','']){
     const b=btn(c?'':'×',()=>{col=c;if(c)color.value=c;$$('button',swatch).forEach(x=>x.classList.toggle('chosen',b===x))},'vi',c||'Standard');b.style.background=c;swatch.append(b)
   }
-  let w=i.w,h=i.h||0,src=i.src||'';
-  inner.append(sub('Titel'),f,sub('Breite und Höhe'),row(pick('Breite',[[4,'Drittel'],[5,'Schmal'],[6,'Halb'],[7,'Breit'],[8,'Zwei Drittel'],[12,'Ganze Zeile']],w,v=>w=+v),pick('Höhe',[[0,'Automatisch'],[240,'Kompakt'],[360,'Mittel'],[520,'Groß']],h,v=>h=+v)),sub('Akzentfarbe'),swatch);
-  if(home&&!i.t.startsWith('home_')&&!['list','focus'].includes(i.t))inner.append(sub('Projekt'),pick('Projekt',[['','Aktuelles Projekt'],...projects.map(p=>p.name)],src,v=>src=v));
-  if(!['list','focus'].includes(i.t))inner.append(btn('Baustein duplizieren',()=>{
-   const clone={...i,id:uid(),title:title(i)+' · Kopie',copy:true};
+  let w=i.w,rows=i.rows,src=i.src||'';
+  const ws=[[3,'Viertel'],[4,'Drittel'],[5,'Schmal'],[6,'Halb'],[7,'Breit'],[8,'Zwei Drittel'],[9,'Drei Viertel'],[12,'Ganze Zeile']],hs=[[4,'Klein'],[6,'Kompakt'],[8,'Mittel'],[11,'Groß'],[15,'Sehr groß']];
+  if(!ws.some(x=>x[0]===w))ws.push([w,w+' Spalten']);if(!hs.some(x=>x[0]===rows))hs.push([rows,rows+' Zeilen']);
+  inner.append(sub('Titel'),f,sub('Breite und Höhe (oder im Anpassen-Modus an der Ecke ziehen)'),row(pick('Breite',ws.sort((a,b)=>a[0]-b[0]),w,v=>w=+v),pick('Höhe',hs.sort((a,b)=>a[0]-b[0]),rows,v=>rows=+v)),sub('Akzentfarbe'),swatch);
+  if(home&&!i.t.startsWith('home_')&&!BASIC.includes(i.t))inner.append(sub('Projekt'),pick('Projekt',[['','Aktuelles Projekt'],...projects.map(p=>p.name)],src,v=>src=v));
+  if(!BASIC.includes(i.t))inner.append(btn('Baustein duplizieren',()=>{
+   const clone={...i,id:uid(),title:title(i)+' · Kopie',copy:true,...freeSpot(items,i.w,i.rows)};
    if(i.t==='notepad')save('notepad.'+clone.id,$('#b'+i.id+' textarea',grid)?.value||'');
-   change(()=>items.splice(items.indexOf(i)+1,0,clone),'b'+clone.id);d.close()
+   change(()=>items.push(clone),'b'+clone.id);d.close()
   }));
-  inner.append(row(btn('Speichern',()=>{change(()=>Object.assign(i,{w,h,color:col,title:f.value.trim()||names[i.t],src}));d.close()},'vb solid'),btn('Ausblenden',()=>{remove(i);d.close()})));
+  inner.append(row(btn('Speichern',()=>{change(()=>{Object.assign(i,{w,rows,color:col,title:f.value.trim()||names[i.t],src});i.x=Math.min(i.x,12-w);resolve(items,i)});d.close()},'vb solid'),btn('Ausblenden',()=>{remove(i);d.close()})));
  }
  function pop(i){
    const url=location.href.split('#')[0]+'#block='+encodeURIComponent(JSON.stringify({scope,id:i.id}));
    const win=window.open(url,'vista'+i.id.replaceAll('-',''),'popup,width=660,height=720');
    if(!win)toast('Eigenes Fenster ließ sich nicht öffnen.',true);
  }
+ const cellOf=ev=>{const r=grid.getBoundingClientRect(),g=parseFloat(getComputedStyle(grid).columnGap)||16,cw=(r.width-11*g)/12;return {cx:(ev.clientX-r.left)/(cw+g),cy:(ev.clientY-r.top)/(ROW+g),r,g,cw}};
  function drag(e,item,origin,kind){
   if(e.button!==0)return;e.preventDefault();
-  const x=e.clientX,y=e.clientY,view=$('#view');
-  let ghost,target,to=-1,drop=false,frame=0,lastY=y;
+  const x0=e.clientX,y0=e.clientY,view=$('#view'),z=item?{w:item.w,rows:item.rows}:sizeOf(kind);
+  let ghost,ph,pos=null,drop=false,frame=0,lastY=y0,gx=0,gy=0;
+  if(item){const c=cellOf(e);gx=Math.max(0,Math.floor(c.cx)-item.x);gy=Math.max(0,Math.floor(c.cy)-item.y)}
   const scroll=()=>{if(lastY>innerHeight-65)view.scrollTop+=14;if(lastY<120)view.scrollTop-=14;frame=requestAnimationFrame(scroll)};
   const track=ev=>{
-   if(!ghost&&Math.hypot(ev.clientX-x,ev.clientY-y)<5)return;
-   if(!ghost){ghost=el('div','vghost',kind?names[kind]:title(item));document.body.append(ghost);origin.classList.add('moving');document.body.classList.add('vdrag');scroll()}
+   if(!ghost&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;
+   if(!ghost){ghost=el('div','vghost',kind?names[kind]:title(item));document.body.append(ghost);origin.classList.add('moving');document.body.classList.add('vdrag');ph=el('div','vph');grid.append(ph);scroll()}
    lastY=ev.clientY;ghost.style.transform='translate3d('+(ev.clientX+10)+'px,'+(lastY+9)+'px,0)';
-   target?.classList.remove('vtarget');const hit=document.elementFromPoint(ev.clientX,lastY);
-   target=hit?.closest('.vslot');drop=!!hit?.closest('.vtrash,.vcatalog');trash.classList.toggle('over',drop&&!kind);
-   to=target?[...grid.children].indexOf(target):grid.contains(hit)?items.length:-1;
-   if(target!==origin)target?.classList.add('vtarget');
+   const hit=document.elementFromPoint(ev.clientX,lastY);drop=!!hit?.closest('.vtrash,.vcatalog');trash.classList.toggle('over',drop&&!kind);
+   const c=cellOf(ev),inside=ev.clientX>=c.r.left-20&&ev.clientX<=c.r.right+20&&ev.clientY>=c.r.top-60;
+   pos=!drop&&inside?{x:Math.max(0,Math.min(12-z.w,Math.floor(c.cx)-gx)),y:Math.max(0,Math.floor(c.cy)-gy)}:null;
+   ph.hidden=!pos;if(pos){ph.style.gridColumn=(pos.x+1)+'/span '+z.w;ph.style.gridRow=(pos.y+1)+'/span '+z.rows}
   };
   const end=ev=>{
    window.removeEventListener('pointermove',track);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);
    if(!ghost)return;
-   origin.classList.remove('moving');target?.classList.remove('vtarget');trash.classList.remove('over');ghost.remove();document.body.classList.remove('vdrag');cancelAnimationFrame(frame);
+   origin.classList.remove('moving');trash.classList.remove('over');ghost.remove();ph?.remove();document.body.classList.remove('vdrag');cancelAnimationFrame(frame);
    window.addEventListener('click',e=>{e.stopPropagation();e.preventDefault()},{capture:true,once:true,signal:AbortSignal.timeout(200)});
    if(ev.type==='pointercancel')return;
-   if(drop&&!kind)remove(item);else if(to>=0)kind?add(kind,to):move(item,to);
+   if(drop&&!kind)remove(item);else if(pos){if(kind)add(kind,pos);else if(pos.x!==item.x||pos.y!==item.y)change(()=>{item.x=pos.x;item.y=pos.y;resolve(items,item)},'b'+item.id)}
   };
   window.addEventListener('pointermove',track);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+ }
+ // Größe an der Ecke unten rechts ziehen (in ganzen Spalten und Zeilen)
+ function resize(e,i,slot){
+  if(e.button!==0)return;e.preventDefault();e.stopPropagation();
+  const r0=slot.getBoundingClientRect(),{g,cw}=cellOf(e);let w=i.w,rows=i.rows;
+  document.body.classList.add('vdrag','vsizing');
+  const mv=ev=>{w=Math.max(2,Math.min(12-i.x,Math.round((ev.clientX-r0.left+g)/(cw+g))));rows=Math.max(3,Math.round((ev.clientY-r0.top+g)/(ROW+g)));slot.style.gridColumn=(i.x+1)+'/span '+w;slot.style.gridRow=(i.y+1)+'/span '+rows};
+  const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);document.body.classList.remove('vdrag','vsizing');if(w!==i.w||rows!==i.rows)change(()=>{i.w=w;i.rows=rows;resolve(items,i)},'b'+i.id);else render()};
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);
  }
  function library(){
   const q=field('Bausteine suchen'),cat=el('div','vcatalog');
   const filter=()=>{cat.replaceChildren();for(const [t,label] of Object.entries(names)){
-   if(!label.toLowerCase().includes(q.value.toLowerCase())||(['list','focus'].includes(t)&&items.some(i=>i.t===t)))continue;
+   if(!label.toLowerCase().includes(q.value.toLowerCase())||(BASIC.includes(t)&&items.some(i=>i.t===t)))continue;
    const b=btn('＋ '+label,()=>add(t));b.onpointerdown=e=>drag(e,null,b,t);cat.append(b)
   }if(!cat.children.length)cat.append(sub('Kein Treffer. Beschreibe dein Ziel.'))};
   q.oninput=filter;filter();
   const undo=btn('Rückgängig',()=>{items=stack.pop();store();render()});undo.disabled=!stack.length;
   const templates=pick('Vorlage',['Vorlage …',...(home?['Home','Leer']:['Projekt','Produkt',...Object.keys(UBHub.PRESETS)])],'Vorlage …',v=>{if(v!=='Vorlage …')change(()=>items=makeLayout(v))});
-  shelf.append(row(q,Object.assign(btn('Vorschlag aus dem Ziel',suggest),{title:'Ordo schlägt passende Bausteine für dieses Projekt vor'}),templates,undo),sub('Baustein anklicken oder ins Raster ziehen. Am Griff ⠿ verschieben. Über die Regler Größe, Farbe und Titel ändern.'),cat,trash);
+  shelf.append(row(q,Object.assign(btn('Vorschlag aus dem Ziel',suggest),{title:'Ordo schlägt passende Bausteine für dieses Projekt vor'}),templates,undo),sub('Baustein anklicken oder an eine freie Stelle ins Raster ziehen. Am Griff ⠿ frei verschieben (Lücken erlaubt), Ecke unten rechts = Größe. Über die Regler Farbe und Titel ändern.'),cat,trash);
  }
  function render(){
   grid.replaceChildren();tool.replaceChildren();shelf.replaceChildren();shelf.hidden=!editing;
@@ -164,7 +207,7 @@ function mount({host,p,fill,list,card}){
     },'Projektordner anzeigen','vb vfolder');
     tool.append(pick('Projekttyp',['Projekt','Produkt'],typeOf(p.name),v=>{save('type.'+p.name,v);toast('Typ gespeichert · Vorlage unter Anpassen wählen')}),folder,btn('Chat & Terminal',()=>chat(p.name)),Object.assign(btn('Vorschlag aus dem Ziel',suggest),{title:'Ordo schlägt passende Bausteine für dieses Projekt vor'}));
    }
-   if(editing&&!home)tool.append(sub('Am Griff ziehen oder Pfeile verwenden'));
+   if(editing&&!home)tool.append(sub('Am Griff frei ziehen · Ecke = Größe · Pfeiltasten verschieben'));
    const edit=btn(editing?'Fertig':'Anpassen',()=>{editing=!editing;render()},'vb vedit');
    edit.prepend(icon(editIcon,null,'Layout').firstChild);tool.append(edit)
   }
@@ -174,23 +217,32 @@ function mount({host,p,fill,list,card}){
     const end=row(btn('Zum Baukasten',()=>tool.scrollIntoView({block:'start'})),btn('Fertig',()=>{editing=false;render()},'vb solid'));
     end.classList.add('vend');host.append(end)
   }
-  for(const [idx,i] of items.entries()){
+  const basicBox={list,focus:card,pending:extra?.pending,fokustodos:extra?.fokustodos};
+  const bottom=items.reduce((m,i)=>Math.max(m,i.y+i.rows),0);
+  grid.style.minHeight=editing&&!solo?((bottom+6)*(ROW+16))+'px':'';
+  for(const i of [...items].sort((a,b)=>a.y-b.y||a.x-b.x)){
     if(solo&&i.id!==solo.id)continue;
-    const slot=el('section','vslot'),basic=i.t==='list'||i.t==='focus';
-    slot.id='b'+i.id;slot.style.setProperty('--span',solo?12:i.w);
+    const basic=BASIC.includes(i.t);
+    if(basic&&!basicBox[i.t])continue;
+    const slot=el('section','vslot');
+    slot.id='b'+i.id;
+    const rowsNow=i.fold&&!basic?2:i.rows;
+    if(solo)slot.style.gridColumn='1/-1';else{slot.style.gridColumn=(i.x+1)+'/span '+i.w;slot.style.gridRow=(i.y+1)+'/span '+rowsNow}
+    slot.style.setProperty('--rows',rowsNow);
     if(i.color)slot.style.setProperty('--tint',i.color);
-    if(i.h&&!i.fold)slot.style.setProperty('--size',i.h+'px');
     if(editing){
      const handle=btn('⠿  '+title(i),()=>{},'vhandle','Ziehen · '+title(i));
      handle.onpointerdown=e=>drag(e,i,slot);
-     handle.onkeydown=e=>{if(['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].includes(e.key)){e.preventDefault();move(i,idx+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1));$('#b'+i.id+' .vhandle')?.focus()}};
-     const strip=row(handle,icon('M15 5l-7 7 7 7',()=>move(i,idx-1),'Nach vorne'),icon('M9 5l7 7-7 7',()=>move(i,idx+1),'Nach hinten'),icon(editIcon,()=>options(i),'Größe, Farbe und Titel'),btn('×',()=>remove(i),'vi','Ausblenden'));
-     strip.classList.add('vstrip');strip.onpointerdown=e=>{if(!e.target.closest('button'))drag(e,i,slot)};slot.append(strip)
+     const keys={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+     handle.onkeydown=e=>{if(keys[e.key]){e.preventDefault();nudge(i,...keys[e.key]);requestAnimationFrame(()=>$('#b'+i.id+' .vhandle')?.focus())}};
+     const strip=row(handle,icon(editIcon,()=>options(i),'Größe, Farbe und Titel'),btn('×',()=>remove(i),'vi','Ausblenden'));
+     strip.classList.add('vstrip');strip.onpointerdown=e=>{if(!e.target.closest('button'))drag(e,i,slot)};slot.append(strip);
+     const rz=el('div','vresize');rz.title='Größe ziehen';rz.onpointerdown=e=>resize(e,i,slot);slot.append(rz)
     }
-    const box=basic?(i.t==='list'?list:card):el('div','vbox'),body=el('div','vbody');
+    const box=basic?basicBox[i.t]:el('div','vbox'),body=el('div','vbody');
     box.classList.add('vpanel');box.classList.toggle('tinted',!!i.color);
     if(basic){
-      const h=$('.listTitle,.focusHead',box);if(i.title&&h)h.textContent=i.title;
+      const h=$('.listTitle,.focusHead,.homeBoxHead',box);if(i.title&&h)h.textContent=i.title;
       $('.vpoptop',box)?.remove();
       if(!solo)box.append(icon(popIcon,()=>pop(i),'Eigenes Fenster','vi vpoptop'))
     }else{
@@ -217,7 +269,7 @@ function mount({host,p,fill,list,card}){
   }
   if(!grid.children.length)grid.append(btn(solo?'Dieser Baustein wurde ausgeblendet.':'＋ Bausteine hinzufügen',()=>{if(!solo){editing=true;render()}}));
  }
- active={scope,host,render,suggest,refresh:()=>{items=read(k,items);render()}};render();
+ active={scope,host,render,suggest,refresh:()=>{items=placeAll(tidy(read(k,items)));render()}};render();
 }
 
 const examples={
@@ -381,14 +433,12 @@ function chat(name=current){if(!window.UBTerminal)return toast('Terminal nicht v
 const loadLayout=scope=>call("vista_layout_load",{scope}).then(raw=>{const v=raw.trim()?JSON.parse(raw):null;if(Array.isArray(v)&&v.length)save("layout."+scope,v.filter(i=>i&&typeof i.t==="string").map(i=>({...i,id:i.id||uid()})))}).catch(()=>{});
 window.Vista={
  open:openProject,taskBrowser,
-home:(host,list,card)=>loadLayout("home").then(()=>mount({host,list,card})),
+home:(host,list,card,extra)=>loadLayout("home").then(()=>mount({host,list,card,extra})),
  project:(host,p,ctx,B,templates,fill)=>loadLayout("project:"+p.name).then(()=>mount({host,p,fill}))
 };
 call('projects').then(ps=>{projects=ps;return migrateToVault()}).catch(e=>console.warn(e));
 const intercept=(id,fn)=>document.getElementById(id).addEventListener('click',e=>{e.stopImmediatePropagation();fn()},true);
-const shortcuts=el('div','vshortcuts');
-shortcuts.append(btn('Chats & Terminal',()=>chat()));
-$('#bar').insertBefore(shortcuts,$('#inboxBtn'));
+// W9 (Rami 21.12.): Knopf „Chats & Terminal“ oben entfällt – Terminal-Kreis in der Leiste reicht
 function localAdd(kind){
  const todo=kind==='todos';
  ask(todo?'Neues Todo':'Neue Idee',todo?'Was möchtest du erledigen?':'Was möchtest du festhalten?',async text=>{

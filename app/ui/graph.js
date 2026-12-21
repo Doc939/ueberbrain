@@ -9,7 +9,21 @@
   let canvas, ctx, data = null, projs = null, nodes = [], edges = [], adj = [];
   let view = { x: 0, y: 0, k: 1 };
   let hover = -1, currentId = null, onOpen = null, filter = null;
-  let alpha = 0, raf = 0, wired = false;
+  let alpha = 0, raf = 0, wired = false, dirty = true;
+  // W12 (Rami 21.12.): ruhiger Graph – Lage wird gemerkt, vorab eingeschwungen, nur bei Bedarf neu gezeichnet
+  const cache = { projekte: new Map(), alle: new Map() };
+  const seed = (id) => { let h = 2166136261; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
+  const place = (id, i, n, r0, r1) => { const c = cache[mode].get(id); if (c) return { x: c.x, y: c.y }; const a = (i / n) * Math.PI * 2, r = r0 + seed(id) * r1; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; };
+  const remember = () => { const m = cache[mode]; for (const p of nodes) m.set(p.id, { x: p.x, y: p.y }); };
+  function settle() {
+    const known = nodes.length && nodes.every((p) => cache[mode].has(p.id));
+    alpha = known ? 0 : 1;
+    const t0 = performance.now();
+    while (alpha > 0.02 && performance.now() - t0 < 350) tick();
+    alpha = Math.min(alpha, 0.15); // Rest läuft sanft aus
+    remember();
+    dirty = true;
+  }
   let drag = null; // { node, sx, sy, moved }
   let mode = localStorage.getItem(MKEY) === 'alle' ? 'alle' : 'projekte';
 
@@ -45,8 +59,8 @@
       const groups = [...new Set(data.nodes.map((n) => n.group))].sort();
       const color = Object.fromEntries(groups.map((g, i) => [g, COLORS[i % COLORS.length]]));
       nodes = data.nodes.map((n, i) => {
-        const a = (i / data.nodes.length) * Math.PI * 2, r = 150 + Math.random() * 250;
-        return { ...n, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, color: color[n.group], r: 3 + Math.min(9, Math.sqrt(n.links) * 1.6) };
+        const q = place(n.id, i, data.nodes.length, 150, 250);
+        return { ...n, x: q.x, y: q.y, vx: 0, vy: 0, color: color[n.group], r: 3 + Math.min(9, Math.sqrt(n.links) * 1.6) };
       });
       edges = data.edges.map(([a, b]) => [a, b, 1]);
       for (const g of groups) legend.append(legendRow(color[g], g, () => { filter = filter === g ? null : g; build(); }, filter === g));
@@ -75,8 +89,8 @@
         weight.set(k, (weight.get(k) || 0) + 1);
       }
       nodes = list.map((x, i) => {
-        const a = (i / list.length) * Math.PI * 2, r = 120 + Math.random() * 160;
-        return { ...x, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, r: Math.min(26, 7 + Math.sqrt(x.count) * 2.2), links: 0 };
+        const q = place(x.id, i, list.length, 120, 160);
+        return { ...x, x: q.x, y: q.y, vx: 0, vy: 0, r: Math.min(26, 7 + Math.sqrt(x.count) * 2.2), links: 0 };
       });
       edges = [...weight.entries()].map(([k, w]) => { const [a, b] = k.split(',').map(Number); return [a, b, w]; });
       const areas = new Map();
@@ -89,7 +103,7 @@
     adj = nodes.map(() => new Set());
     for (const [a, b] of edges) { adj[a].add(b); adj[b].add(a); }
     nodes.forEach((n, i) => { n.links = adj[i].size; });
-    alpha = 1;
+    settle();
     drawBar();
   }
 
@@ -139,6 +153,7 @@
       p.vx -= p.x * 0.004 * alpha;
       p.vy -= p.y * 0.004 * alpha;
       if (drag && drag.node === p) { p.vx = p.vy = 0; continue; }
+      const v = Math.hypot(p.vx, p.vy); if (v > 6) { p.vx *= 6 / v; p.vy *= 6 / v; } // keine Sprünge
       p.x += p.vx; p.y += p.vy;
       p.vx *= 0.6; p.vy *= 0.6;
     }
@@ -151,6 +166,7 @@
     canvas.width = Math.max(1, r.width * dpr);
     canvas.height = Math.max(1, r.height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dirty = true;
   }
 
   function toScreen(p) {
@@ -215,8 +231,8 @@
   }
 
   function loop() {
-    if (alpha > 0.02 || drag) tick();
-    draw();
+    if (alpha > 0.02 || (drag && drag.node)) { tick(); dirty = true; if (alpha <= 0.02 && !drag) remember(); }
+    if (dirty) { dirty = false; draw(); }
     raf = requestAnimationFrame(loop);
   }
 
@@ -260,13 +276,14 @@
         if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
         if (drag.node) {
           drag.node.x += dx / view.k; drag.node.y += dy / view.k;
-          alpha = Math.max(alpha, 0.3);
+          alpha = Math.max(alpha, 0.06); // nur Nachbarn geben nach, der Rest bleibt ruhig
         } else {
           view.x += dx / view.k; view.y += dy / view.k;
         }
+        dirty = true;
         drag.sx = ev.clientX; drag.sy = ev.clientY;
       } else if (ev.target === canvas) {
-        hover = pick(ev);
+        const h = pick(ev); if (h !== hover) { hover = h; dirty = true; }
         const p = nodes[hover];
         canvas.title = !p ? '' : p.kind === 'projekt' ? `${p.name} · ${p.count} Notizen · ${p.open} offen · ${p.links} Verbindungen` : p.kind === 'ordner' ? `${p.name} · ${p.count} Notizen` : p.id;
       }
@@ -274,13 +291,15 @@
     window.addEventListener('mouseup', () => {
       if (!drag) return;
       if (!drag.moved && drag.idx >= 0) openNode(nodes[drag.idx]);
+      else if (drag.node) remember();
       drag = null;
       canvas.classList.remove('drag');
     });
-    canvas.addEventListener('mouseleave', () => { hover = -1; });
+    canvas.addEventListener('mouseleave', () => { hover = -1; dirty = true; });
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       view.k = Math.min(5, Math.max(0.2, view.k * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+      dirty = true;
     }, { passive: false });
   }
 
@@ -297,6 +316,7 @@
       } else drawBar();
       const cur = nodes.find((p) => p.id === currentId);
       if (cur) { view.x = -cur.x; view.y = -cur.y; }
+      dirty = true;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(loop);
     },

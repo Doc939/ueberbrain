@@ -770,6 +770,19 @@
   }
 
   // „Terminal hier“ aus dem Projekt-Hub: KI im Projektordner (oder Code-Ordner) starten
+  // W15: eine KI im Vault-Ordner (nicht im Projekt) mit einem fertigen Auftrag starten
+  async function askVault(msg, kiName = 'Claude') {
+    toggle(true);
+    const p = profiles.find((x) => x.name === kiName) || profiles[0];
+    const d = (await getDirs()).find((x) => !x.project) || { label: 'Workspace', path: '' };
+    if (isModern(p)) { show(p); UBC().reset(p, { dir: d.path, dirLabel: d.label, first: msg }); return; }
+    if (p.term && !p.done) {
+      if (!confirm(p.name + ' läuft gerade in „' + p.dirLabel + '“. Beenden und zum Einsortieren neu starten?')) { show(p); return; }
+      stop(p);
+    }
+    p.dir = d.path; p.dirLabel = d.label; show(p);
+    await start(p, msg);
+  }
   async function openProject(name, kiName) {
     toggle(true);
     const p = profiles.find((x) => x.name === (kiName || localStorage.getItem(LKEY))) || profiles[0];
@@ -850,5 +863,5 @@
     startIn: (project, name) => openProject(project, name),
     show: (name) => { const p = profiles.find((x) => x.name === name); if (p) { toggle(true); show(p); } },
   };
-  window.UBTerminal = { group: groupApi, drawStatus, usage: usageApi, toggle, openProject, embed, unembed, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
+  window.UBTerminal = { group: groupApi, drawStatus, usage: usageApi, toggle, openProject, askVault, embed, unembed, kis: () => profiles.filter((p) => p.name !== 'Shell').map((p) => p.name), open: (name) => { toggle(true); const p = profiles.find((x) => x.name === name); if (p) show(p); } };
 })();

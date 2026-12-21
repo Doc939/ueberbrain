@@ -738,7 +738,7 @@ html body.newui #note .phead .pgoal>.small{flex:0 0 auto;white-space:nowrap}
 #tdock .grcard{border-color:color-mix(in srgb,var(--vista-ink,#000) 12%,transparent);background:color-mix(in srgb,var(--vista-ink,#000) 3%,transparent)}
 
 /* Graph (E6, 20.12.2026) */
-.graphBar{position:absolute;left:16px;top:14px;display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(10,16,26,.55);backdrop-filter:blur(12px);z-index:2}
+.graphBar{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(10,16,26,.55);backdrop-filter:blur(12px);z-index:2}
 .graphBar .gbtn{font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:0;background:transparent;color:#dfe4ee;cursor:pointer}
 .graphBar .gbtn.on{background:rgba(255,255,255,.9);color:#10202a;font-weight:600}
 #legend .lgrow.click{cursor:pointer;border-radius:6px;padding:1px 4px;margin:0 -4px}
@@ -901,10 +901,21 @@ body.tdragging{cursor:ns-resize;user-select:none}
 #tdock .tdmodes .btn.on{background:#ffffff2e}
 #tdock .tdfold{min-width:30px;font-size:15px;line-height:1}
 #tdock.dm-min .tdhead{cursor:pointer}
-/* W5: Terminal-Knopf mittig in der Leiste, hervorgehoben */
-html body.newui #rail #termBtn.railTerm{background:#1f8a6c;color:#fff;box-shadow:0 4px 14px #0003;transform:scale(1.08)}
+/* W5b (Rami 21.12.): Leiste gleichmäßig, Terminal als Kreis genau in der Mitte in einer runden Aussparung */
+html body.newui #rail,html body.newui.railmini #rail:hover{justify-content:space-evenly;background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;overflow:visible;padding-block:18px}
+html body.newui #rail:before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;border:1px solid #ffffff3b;background:linear-gradient(135deg,#fff1,transparent 45%),rgba(21,38,44,.53);backdrop-filter:var(--vista-lens);box-shadow:inset 0 1px #ffffff20,0 12px 40px #0e22321c;-webkit-mask:radial-gradient(circle at 50% 50%,transparent 39px,#000 40px);mask:radial-gradient(circle at 50% 50%,transparent 39px,#000 40px)}
+@media (min-width:781px){html body.newui #rail,html body.newui.railmini #rail:hover{height:min(600px,calc(100dvh - 36px))}}
+html body.newui #rail :is(.rsep,.spacer){display:none!important}
+html body.newui #rail .railLbl,html body.newui.railLabels #rail .railLbl{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:26px!important;height:24px!important;padding:0!important;justify-content:center!important;border-radius:9px}
+html body.newui #rail .railLbl span,html body.newui.railLabels #rail .railLbl span{display:none!important}
+html body.newui #rail .railLbl svg{width:15px;height:15px}
+html body.newui #rail #termBtn.railTerm{position:relative;flex:none;align-self:center;width:62px!important;height:62px!important;padding:0!important;justify-content:center!important;border-radius:50%;background:#1f8a6c;color:#fff;box-shadow:0 6px 18px #0005,inset 0 1px #ffffff40}
+html body.newui #rail #termBtn.railTerm:after{content:'';position:absolute;inset:-8px;border-radius:50%;border:1px solid #ffffff3b;pointer-events:none}
+html body.newui #rail #termBtn.railTerm span{display:none!important}
+html body.newui #rail #termBtn.railTerm svg{width:26px;height:26px}
+html body.newui #rail #termBtn.railTerm:hover{transform:scale(1.07);background:#24a07d}
 html body.newui #rail #termBtn.railTerm.on{background:var(--vista-light,#fff);color:#15282e}
-html body.newui #rail #termBtn.railTerm:hover{transform:scale(1.13)}
+@media (max-width:780px){html body.newui #rail:before{background:#10262ae3}html body.newui #rail,html body.newui.railmini #rail:hover{padding-block:7px;padding-inline:14px;gap:10px}}
 /* W3: Datum + Uhrzeit oben auf Start */
 :is(.today,.jv)>.vclock{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-size:15px;margin:0 0 14px;opacity:.85}
 .vclock .vctime{font-size:17px;font-variant-numeric:tabular-nums}
@@ -1000,3 +1011,37 @@ body.newui #note:has(>.todopage){height:100%;box-sizing:border-box;display:flex;
 .pideas .pidea{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--vista-hair,#ffffff14)}
 .pideas .pideatx{flex:1;min-width:0}
 .jv>.vclock{margin:0 0 6px}
+#graphView .vaultNotes{margin-left:8px}#graphView .vaultNotes.on{background:#ffffffe6;color:#15282e}
+/* W14: freies Raster mit Lücken – feste Zeilenhöhe, Bausteine liegen per grid-column/grid-row */
+.vgrid{grid-auto-rows:40px;align-items:stretch}
+.vgrid>.vslot{min-height:0}
+.vgrid>.vslot>.vpanel{flex:1;min-height:0;height:auto;overflow:auto}
+.vgrid>.vslot>.vpanel>.vbody{max-height:none}
+.vgrid>.vph{border:2px dashed #a2edc5;border-radius:22px;background:#a2edc51f;pointer-events:none;z-index:5}
+.vgrid>.vslot.moving{opacity:.35}
+.vEdit .vgrid{background:radial-gradient(#ffffff55 .8px,transparent 1px) 0 0/calc((100% + var(--vs-gap,16px)) / 12) 56px}
+.vslot .vresize{position:absolute;right:4px;bottom:4px;width:22px;height:22px;z-index:6;cursor:nwse-resize;border-right:3px solid #a2edc5;border-bottom:3px solid #a2edc5;border-radius:0 0 10px 0;opacity:.85}
+.vslot .vresize:hover{opacity:1;transform:scale(1.15)}
+body.vsizing{cursor:nwse-resize}
+@media(max-width:780px){html body.newui #note .vgrid>.vslot{grid-row:auto!important;grid-column:auto!important;height:calc(var(--rows) * 40px + (var(--rows) - 1) * 14px);flex:none}}
+/* W13: Start = Pflege-Hinweis oben, darunter das Raster über die ganze Breite (Pending, Todos im Fokus, Projekte im Fokus sind Bausteine) */
+body.vistaHome #note .today{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto minmax(0,1fr)!important}
+body.vistaHome #note .today>.tleft{grid-column:1;grid-row:auto;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;padding:0;overflow:visible}
+body.vistaHome #note .today>.tleft:not(:has(.pflege)){display:none!important}
+body.vistaHome #note .today>.vtools{grid-column:1!important;grid-row:auto!important;justify-self:end}
+body.vistaHome #note .today>.vgrid{grid-column:1!important;grid-row:auto!important;display:grid!important;overflow:auto;padding-bottom:6px}
+.homeBox{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px;padding:20px 22px;box-sizing:border-box;border-radius:var(--vista-radius);background:var(--vista-glass);border:1px solid var(--vista-edge);backdrop-filter:var(--vista-lens);box-shadow:inset 0 1px 0 #ffffff28,0 15px 70px #02131918;color:var(--vista-ink,#fff);overflow:hidden}
+.homeBox .homeBoxHead{font-weight:700;font-size:19px;flex:none}
+.pendBox:has(.twait>*)>.homeBoxHead{display:none}
+.pendBox .twait{flex:1;min-height:0;overflow:auto}
+.pendBox .twait:empty::after{content:'Nichts wartet auf dich.';opacity:.6;font-size:14px}
+.todoBox .tscroll{flex:1;min-height:0;overflow:auto;padding-right:4px}
+body.vistaHome #note>.panel>.dashwrap,body.vistaHome #note .dash,body.vistaHome #note .dash>section.w:has(.today){width:100%;align-self:stretch}
+
+/* W15: Einsortieren mit KI */
+.eingang .egSort{display:flex;flex-direction:column;gap:6px;padding:10px 12px;margin:4px 0 8px;border-radius:14px;background:#fbad651c;border:1px solid #fbad6566}
+.eingang .egSort:empty{display:none}
+.eingang .egSort .vb{align-self:flex-start}
+.eingang .egSort button,.eingang .egList>button{align-self:flex-start;border:0;border-radius:999px;padding:7px 14px;font:600 13px/1.2 var(--vista-face,system-ui);cursor:pointer;background:#ffffff1f;color:#fff}
+.eingang .egSort button{background:#fbad65;color:#1b1208}
+.eingang .egSort button:hover{filter:brightness(1.08)}.eingang .egList>button:hover{background:#ffffff33}
