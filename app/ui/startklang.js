@@ -1,5 +1,5 @@
 // Ordo – W16 Start-Klang (Rami 21.12.): eigene Audiodatei beim Öffnen abspielen.
-// Die Datei liegt nur im App-Datenordner (Rust sound_get/sound_set), nie im Vault oder Repo.
+// Die Datei liegt im App-Datenordner; seit W37 zusätzlich als Kopie in Privat/Ordo-Mobil (für Ordo Mobil).
 (function () {
   const { invoke } = window.__TAURI__.core;
   const ON = 'ordo.sound.on', VOL = 'ordo.sound.vol';

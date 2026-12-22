@@ -3285,7 +3285,13 @@ fn sound_get() -> Result<Option<(String, Vec<u8>)>, String> {
     match sound_file() {
         Some(p) => {
             let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("mp3").to_string();
-            Ok(Some((ext, fs::read(&p).map_err(|e| e.to_string())?)))
+            let data = fs::read(&p).map_err(|e| e.to_string())?;
+            if let Ok(root) = vault_root() {
+                if mobil_sound_files(&root).is_empty() {
+                    let _ = mobil_sound_write(&root, &ext, &data); // W37: Ordo Mobil spielt denselben Klang
+                }
+            }
+            Ok(Some((ext, data)))
         }
         None => Ok(None),
     }
@@ -3301,12 +3307,35 @@ fn sound_set(ext: String, data: Vec<u8>) -> Result<(), String> {
     while let Some(old) = sound_file() {
         fs::remove_file(old).map_err(|e| e.to_string())?;
     }
-    fs::write(d.join(format!("startklang.{ext}")), data).map_err(|e| e.to_string())
+    fs::write(d.join(format!("startklang.{ext}")), &data).map_err(|e| e.to_string())?;
+    if let Ok(root) = vault_root() {
+        let _ = mobil_sound_write(&root, &ext, &data);
+    }
+    Ok(())
+}
+
+// W37 (Rami 22.12.): Kopie des Start-Klangs im Vault, damit Ordo Mobil (liest den Vault über GitHub) ihn abspielt.
+const MOBIL_SOUND_DIR: &str = "Privat/Ordo-Mobil";
+fn mobil_sound_files(root: &Path) -> Vec<PathBuf> {
+    SOUND_EXT.iter().map(|e| root.join(MOBIL_SOUND_DIR).join(format!("startklang.{e}"))).filter(|p| p.is_file()).collect()
+}
+fn mobil_sound_write(root: &Path, ext: &str, data: &[u8]) -> Result<(), String> {
+    for p in mobil_sound_files(root) {
+        fs::remove_file(p).map_err(|e| e.to_string())?;
+    }
+    let dir = root.join(MOBIL_SOUND_DIR);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::write(dir.join(format!("startklang.{ext}")), data).map_err(|e| e.to_string())
 }
 #[tauri::command(async)]
 fn sound_clear() -> Result<(), String> {
     while let Some(old) = sound_file() {
         fs::remove_file(old).map_err(|e| e.to_string())?;
+    }
+    if let Ok(root) = vault_root() {
+        for p in mobil_sound_files(&root) {
+            let _ = fs::remove_file(p);
+        }
     }
     Ok(())
 }
