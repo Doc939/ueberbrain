@@ -17,6 +17,8 @@
         "minWidth": 800,
         "minHeight": 500,
         "dragDropEnabled": false,
+        "visible": false,
+        "backgroundColor": "#10292d",
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required"
       }
     ],

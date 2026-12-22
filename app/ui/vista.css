@@ -12,6 +12,7 @@ html:root[data-mode=dunkel]{
  --vista-hair:#ffffff18;--vista-hover:#ffffff10;--vista-tint:#a0e3c9
 }
 html:root[data-theme=ueber]{--accent:var(--vista-tint)!important;--text:var(--vista-ink);--muted:var(--vista-sub);--line:var(--vista-hair);--display:var(--vista-face)}
+html{background:#10292d}
 html body.newui{background:#10292d;isolation:isolate;padding:0!important;font-family:var(--vista-face)}
 .mountains{position:fixed;inset:0;width:100%;height:100%;object-fit:fill;z-index:-3;pointer-events:none}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#0b223938 0%,transparent 23%,transparent 65%,#081d2250);z-index:-2}

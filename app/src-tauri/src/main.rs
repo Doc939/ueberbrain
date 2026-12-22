@@ -530,6 +530,7 @@ async fn open_block_window(app: tauri::AppHandle, id: String, block: String, tit
         .title(format!("Ordo · {title}"))
         .inner_size(660.0, 720.0)
         .initialization_script(&format!("window.__ordoBlock={block};"))
+        .background_color(tauri::window::Color(16, 41, 45, 255)) // kein weißes Aufblitzen
         .build()
         .map(|_| ())
         .map_err(|e| e.to_string())
@@ -4876,6 +4877,18 @@ fn main() {
     std::panic::set_hook(Box::new(|info| app_log(&format!("FEHLER (panic): {info}"))));
     app_log("Programm gestartet");
     tauri::Builder::default()
+        // Fix 22.12.: Hauptfenster startet unsichtbar (dunkler Hintergrund) und erscheint, sobald die Seite gezeichnet ist (live.js);
+        // falls das Skript scheitert, zeigt es sich spätestens nach 4 s trotzdem.
+        .setup(|app| {
+            use tauri::Manager;
+            if let Some(w) = app.get_webview_window("main") {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    let _ = w.show();
+                });
+            }
+            Ok(())
+        })
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(Runs::default())

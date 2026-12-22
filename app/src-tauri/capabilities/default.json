@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Hauptfenster",
   "windows": ["main", "vista*"],
-  "permissions": ["core:default", "core:window:allow-request-user-attention", "core:window:allow-set-focus", "core:window:allow-unminimize", "dialog:allow-open"]
+  "permissions": ["core:default", "core:window:allow-request-user-attention", "core:window:allow-set-focus", "core:window:allow-show", "core:window:allow-unminimize", "dialog:allow-open"]
 }

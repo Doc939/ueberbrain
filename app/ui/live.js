@@ -5,6 +5,9 @@
 (function () {
   const core = window.__TAURI__?.core;
   if (!core) return;
+  // Fix 22.12. (Rami: weißes Fenster beim Start): Fenster startet unsichtbar, erscheint nach dem ersten Bild
+  const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__TAURI__?.window?.getCurrentWindow?.().show(); } catch {} }));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reveal, { once: true }); else reveal();
   const KEY = 'ordo.live';
   const WRITE = /^(toggle_task|star_task|new_task|new_idea|new_project|idea_to_project|idea_for|sort_queue|add_order|set_order|run_order|capture|mindmap_save|mindmap_to_project|board_save|stand_add|inbox_move|step_done|step_continue|order_answer|hub_save|hub_note|vista_layout_save|note_save|roadmap_create|chat_turn|project_archive|project_restore)$/;
   const orig = core.invoke.bind(core);
