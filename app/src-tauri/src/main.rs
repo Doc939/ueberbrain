@@ -4562,6 +4562,68 @@ fn sync_state(root: &Path) -> SyncState {
     SyncState { last, changed }
 }
 
+// ---------- W38 (Rami 22.12.): Sync-Symbol in der Kopfzeile ----------
+#[derive(Serialize)]
+struct SyncInfo {
+    last: Option<u64>, // Unix-Sekunden des letzten Commits
+    changed: usize,    // Dateien noch nicht gesichert
+    ahead: usize,      // Commits noch nicht hochgeladen
+    behind: usize,     // Commits auf GitHub (z. B. von Ordo Mobil), noch nicht hier
+}
+static LAST_FETCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn git_out(root: &Path, args: &[&str]) -> Option<String> {
+    let mut c = std::process::Command::new("git");
+    c.arg("-C").arg(root).args(args);
+    no_window(&mut c);
+    let o = c.output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
+fn sync_info(root: &Path, fetch: bool) -> SyncInfo {
+    use std::sync::atomic::Ordering;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    // höchstens alle 5 Minuten bei GitHub nachsehen (oder wenn ausdrücklich gewünscht)
+    if fetch || now.saturating_sub(LAST_FETCH.load(Ordering::Relaxed)) >= 300 {
+        LAST_FETCH.store(now, Ordering::Relaxed);
+        let _ = git_out(root, &["fetch", "-q"]);
+    }
+    let base = sync_state(root);
+    let count = |range: &str| git_out(root, &["rev-list", "--count", range]).and_then(|s| s.parse().ok()).unwrap_or(0);
+    SyncInfo { last: base.last, changed: base.changed, ahead: count("@{u}..HEAD"), behind: count("HEAD..@{u}") }
+}
+
+#[tauri::command(async)]
+fn sync_status(fetch: Option<bool>) -> Result<SyncInfo, String> {
+    Ok(sync_info(&vault_root()?, fetch.unwrap_or(false)))
+}
+
+/// Startet das Auto-Sync-Skript des Vaults sofort (unsichtbar) und wartet höchstens 3 Minuten.
+#[tauri::command(async)]
+fn sync_now() -> Result<SyncInfo, String> {
+    let root = vault_root()?;
+    let script = root.join("Setup").join("GitHub-Backup").join("auto-sync.ps1");
+    if !script.is_file() {
+        return Err("Sync-Skript nicht gefunden (Setup/GitHub-Backup/auto-sync.ps1)".into());
+    }
+    let mut c = std::process::Command::new("powershell.exe");
+    c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script);
+    no_window(&mut c);
+    let mut child = c.spawn().map_err(|e| format!("Sync startet nicht: {e}"))?;
+    let start = std::time::Instant::now();
+    loop {
+        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
+            break;
+        }
+        if start.elapsed() > std::time::Duration::from_secs(180) {
+            let _ = child.kill();
+            return Err("Sync dauert zu lange – läuft im Hintergrund weiter".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    Ok(sync_info(&root, true))
+}
+
 #[derive(Serialize)]
 struct Checkup {
     msg: String,
@@ -4937,6 +4999,7 @@ fn main() {
             setup_info, setup_vault, setup_prompts, setup_check, rules_update, personal, open_link, update_check, update_install, layout_info, home, capture,
             idea_mindmap, project_mindmap, mindmap_load, mindmap_save, mindmap_ai, mindmap_to_project,
             source_fetch, source_targets, source_analyze, source_file, source_pdf, board, board_save, roadmap, project_digest, project_report, stand_add,
+            sync_status, sync_now,
             checkup, jarvis_ask, inbox, inbox_move, inbox_suggest, session_end,
             step_state, step_continue, step_done, order_answer,
             hub_load, hub_save, vista_layout_load, vista_layout_save, group_read, group_append, project_last_change, note_source, note_save, hub_note, hub_prompt, hub_ai, hub_parse,

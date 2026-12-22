@@ -1371,3 +1371,14 @@ dialog.oarch{width:min(520px,92vw)}
 .oarchCard .btn{margin-top:4px}
 .oarchHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 4px}
 .oarchHead h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em;color:var(--vista-ink)}
+/* W38 (Rami 22.12.): Sync-Symbol – dreht beim Sync, leuchtet wenn etwas offen ist */
+html body.newui #bar #syncBtn{cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative;flex:none;box-sizing:border-box;width:41px;min-width:41px;height:41px;padding:0;border-radius:50%;background:#ffffff85;border:1px solid #fffa;backdrop-filter:blur(20px);color:#152930;transition:box-shadow .3s,background .3s,color .3s}
+html body.newui #bar #syncBtn:hover{background:#ffffffc4}
+html body.newui #bar #syncBtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html body.newui #bar #syncBtn.dirty{background:#ffd9bd;border-color:#ffb887;color:#8a3f12;box-shadow:0 0 0 3px #ffb88755,0 0 18px #ffb887aa;animation:syncGlow 2.4s ease-in-out infinite}
+html body.newui #bar #syncBtn.spin{animation:none}
+html body.newui #bar #syncBtn.spin svg{animation:syncSpin .9s linear infinite}
+@keyframes syncSpin{to{transform:rotate(-360deg)}}
+@keyframes syncGlow{50%{box-shadow:0 0 0 3px #ffb88733,0 0 8px #ffb88766}}
+@media (prefers-reduced-motion:reduce){html body.newui #bar #syncBtn.dirty{animation:none}html body.newui #bar #syncBtn.spin svg{animation-duration:2.4s}}
+html body.newui.insetup #syncBtn{display:none!important}
