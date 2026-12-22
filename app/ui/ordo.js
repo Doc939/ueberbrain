@@ -23,9 +23,29 @@
     if (!v) return;
     let raf = 0;
     const edit = () => document.querySelector('#note .vtools .vedit');
+    // Fix 22.12.: wo endet der sichtbare Inhalt? (leere Innenabstände zählen nicht; Kästen mit Hintergrund/Rahmen
+    // oder eigenem Scrollen zählen mit ihrer Unterkante)
+    const NONE = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
+    function contentBottom(el, depth) {
+      let m = 0;
+      for (const c of el.children) {
+        const s = getComputedStyle(c);
+        if (s.display === 'none' || s.visibility === 'hidden' || s.position === 'fixed') continue;
+        const r = c.getBoundingClientRect();
+        if (!r.height) continue;
+        const box = !c.children.length || depth > 12 || s.overflowY !== 'visible' || !NONE.test(s.backgroundColor) || parseFloat(s.borderBottomWidth) > 0 || /^(IMG|SVG|CANVAS|VIDEO|INPUT|TEXTAREA|BUTTON|SELECT)$/i.test(c.tagName);
+        m = Math.max(m, box ? r.bottom : contentBottom(c, depth + 1));
+      }
+      return m;
+    }
+    let last = 0;
     const check = () => {
       raf = 0;
-      const fit = v.scrollHeight - v.clientHeight <= 40; // kleiner Überhang = nur Abstand unten
+      if (Date.now() - last < 200) { setTimeout(queue, 220); return; }
+      last = Date.now();
+      const over = v.scrollHeight - v.clientHeight;
+      const top = v.getBoundingClientRect().top;
+      const fit = over <= 40 || contentBottom(v, 0) - top + v.scrollTop <= v.clientHeight + 4; // nur leerer Abstand unten → nicht scrollen
       v.toggleAttribute('data-fit', fit);
       if (fit && v.scrollTop) v.scrollTop = 0;
       if (pe) {
