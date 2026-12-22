@@ -4406,22 +4406,28 @@ fn task_rel_ok(l: &Layout, rel: &str) -> bool {
 }
 
 fn new_task_in(root: &Path, rel: &str, text: &str, date: &str) -> Result<String, String> {
+    new_task_sec(root, rel, text, date, "Aus Ordo")
+}
+
+/// W34: Aufgabe in einen bestimmten Abschnitt (z. B. den 🔴-Fokus-Abschnitt der Todo-Datei)
+fn new_task_sec(root: &Path, rel: &str, text: &str, date: &str, section: &str) -> Result<String, String> {
     let text = clean_one_line(text, 500)?;
     if !task_rel_ok(&lay(root), rel) {
         return Err("In diese Datei kann Ordo keine Aufgaben schreiben".into());
     }
     let p = safe_path(root, rel)?;
     let src = fs::read_to_string(&p).map_err(|e| e.to_string())?;
-    write_atomic(&p, &insert_in_section(&src, "Aus Ordo", &format!("- [ ] {text} (von Ordo, {date})")))?;
+    write_atomic(&p, &insert_in_section(&src, section, &format!("- [ ] {text} (von Ordo, {date})")))?;
     Ok(refresh_overview(root))
 }
 
 #[tauri::command(async)]
-fn new_task(rel: String, text: String, date: String) -> Result<String, String> {
+fn new_task(rel: String, text: String, date: String, section: Option<String>) -> Result<String, String> {
     if !valid_date(&date) {
         return Err("Ungültiges Datum".into());
     }
-    new_task_in(&vault_root()?, &rel, &text, &date)
+    let sec = section.map(|s| s.replace(['\n', '\r'], " ").trim().to_string()).filter(|s| !s.is_empty() && s.len() < 120);
+    new_task_sec(&vault_root()?, &rel, &text, &date, sec.as_deref().unwrap_or("Aus Ordo"))
 }
 
 fn new_idea_in(root: &Path, text: &str, date: &str) -> Result<String, String> {

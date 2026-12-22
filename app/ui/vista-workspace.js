@@ -261,6 +261,11 @@ function mount({host,p,fill,list,card,extra}){
   grid.style.minHeight=editing&&!solo?((bottom+6)*(ROW+16))+'px':'';
   for(const i of [...items].sort((a,b)=>a.y-b.y||a.x-b.x)){
     if(solo&&i.id!==solo.id)continue;
+    if(solo&&window.OrdoDeep?.replaces(i.t)){ // W34: vertiefte Ansicht im eigenen Fenster
+     const slot=el('section','vslot vdeep');slot.id='b'+i.id;slot.style.gridColumn='1/-1';
+     const body=el('div','dbody');slot.append(OrdoDeep.head(title(i),home?'':p.name),body);grid.append(slot);
+     OrdoDeep.render(i.t,body,{i,p:home?null:p}).catch(e=>{body.append(sub(String(e)));console.error(e)});continue
+    }
     const basic=BASIC.includes(i.t);
     if(basic&&!basicBox[i.t])continue;
     const slot=el('section','vslot');
@@ -301,9 +306,11 @@ function mount({host,p,fill,list,card,extra}){
     if(!basic&&(!i.fold||solo)){
       const src=projects.find(x=>x.name===i.src)||source();
       if(home&&i.src)body.append(sub(src.name));if(i.goal)body.append(sub(i.goal));
-      if(i.t==='home_sources')UBSources.render(body,6,()=>{body.replaceChildren();UBSources.render(body,6,render)});else if(i.t.startsWith('home_'))UBHome.types[i.t.slice(5)].r(body,{v:0,t:i.t.slice(5)},6,slot);
-      else if(fill&&UBHub.B[i.t]&&!UBHub.B[i.t].f&&!['tasks','weg','dateien'].includes(i.t))fill(body,i,UBHub.B[i.t]);
-      else content(body,i,src,render).catch(e=>{body.append(sub(e.message));console.error(e)})
+      let done;
+      if(i.t==='home_sources')UBSources.render(body,6,()=>{body.replaceChildren();UBSources.render(body,6,render)});else if(i.t.startsWith('home_'))done=UBHome.types[i.t.slice(5)].r(body,{v:0,t:i.t.slice(5)},6,slot);
+      else if(fill&&UBHub.B[i.t]&&!UBHub.B[i.t].f&&!['tasks','weg','dateien'].includes(i.t))done=fill(body,i,UBHub.B[i.t]);
+      else done=content(body,i,src,render).catch(e=>{body.append(sub(e.message));console.error(e)});
+      if(solo){slot.prepend(OrdoDeep.head(title(i),home?'':src?.name));Promise.resolve(done).then(()=>window.OrdoDeep?.after(i.t,body,{i,p:src,home})).catch(console.error)} // W34
     }
   }
   if(!grid.children.length)grid.append(btn(solo?'Dieser Baustein wurde ausgeblendet.':'＋ Bausteine hinzufügen',()=>{if(!solo){editing=true;render()}}));
