@@ -4883,6 +4883,10 @@ fn main() {
             first_project,
             open_block_window,
             roadmap_create,
+            project_archive_check,
+            project_archive,
+            archived_projects,
+            project_restore,
             ki_installed,
             npm_installed,
             vault_info, tree, open_note, resolve, search, graph, backlinks,
@@ -4914,9 +4918,262 @@ fn main() {
         });
 }
 
+// ---------- W35 (Rami 22.12.): Projekt archivieren / wiederherstellen ----------
+// Archivieren verschiebt Projects/<Name> nach Archive/Projekte/<Name> (Roadmap-Datei mit) und schreibt
+// Verweise in den Vault-Notizen auf den neuen Pfad um. ARCHIV.json im Ordner merkt sich, wohin es zurückgeht.
+
+#[derive(Serialize, Deserialize, Clone)]
+struct ArchiveMeta {
+    name: String,
+    date: String,
+    note: String,
+    roadmap: Option<String>, // ursprünglicher Pfad der Roadmap-Datei
+    single: bool,            // Projekt war nur eine Notiz (Projects/<Name>.md)
+}
+
+#[derive(Serialize)]
+struct ArchiveCheck {
+    refs: usize,
+    files: usize,
+}
+
+const ARCHIVE_PROJECTS: &str = "Archive/Projekte";
+
+fn archive_roadmap_ok(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let p = safe_path(root, rel)?;
+    let dir = root.join(&lay(root).roadmaps);
+    if p.parent() != Some(dir.as_path()) || !p.is_file() {
+        return Err("Roadmap nicht gefunden".into());
+    }
+    Ok(p)
+}
+
+/// Paare (alt → neu) für das Umschreiben der Verweise
+fn archive_pairs(root: &Path, name: &str, single: bool, roadmap: Option<&str>) -> Vec<(String, String)> {
+    let pr = lay(root).projects;
+    let mut v = if single {
+        vec![(format!("{pr}/{name}.md"), format!("{ARCHIVE_PROJECTS}/{name}/{name}.md"))]
+    } else {
+        vec![(format!("{pr}/{name}/"), format!("{ARCHIVE_PROJECTS}/{name}/"))]
+    };
+    if let Some(r) = roadmap {
+        let file = r.rsplit('/').next().unwrap_or(r);
+        v.push((r.to_string(), format!("{ARCHIVE_PROJECTS}/{name}/{file}")));
+    }
+    v
+}
+
+/// Textdateien des Vaults, die einen der Pfade nennen (ohne Archive, CHANGE-LOG, versteckte Ordner)
+fn archive_ref_files(root: &Path, pairs: &[(String, String)]) -> Vec<(PathBuf, usize)> {
+    let mut out = Vec::new();
+    let walker = WalkDir::new(root).into_iter().filter_entry(|e| {
+        let n = e.file_name().to_string_lossy();
+        e.depth() == 0 || !(skipped(&n) || (e.depth() == 1 && n == "Archive") || n == "backups" || n == "logs")
+    });
+    for e in walker.filter_map(|e| e.ok()) {
+        let n = e.file_name().to_string_lossy().to_string();
+        if !e.file_type().is_file() || !(n.ends_with(".md") || n.ends_with(".txt")) || n.starts_with("CHANGE-LOG") {
+            continue;
+        }
+        if e.metadata().map(|m| m.len() > MAX_FILE).unwrap_or(true) {
+            continue;
+        }
+        let Ok(src) = fs::read_to_string(e.path()) else { continue };
+        let hits: usize = pairs.iter().map(|(a, _)| src.matches(a.as_str()).count()).sum();
+        if hits > 0 {
+            out.push((e.path().to_path_buf(), hits));
+        }
+    }
+    out
+}
+
+fn archive_rewrite(root: &Path, pairs: &[(String, String)]) -> Result<usize, String> {
+    // genauere (längere) Pfade zuerst, sonst schluckt der Ordner-Pfad die Roadmap-Datei
+    let mut pairs = pairs.to_vec();
+    pairs.sort_by_key(|(a, _)| std::cmp::Reverse(a.len()));
+    let pairs = &pairs;
+    let mut n = 0;
+    for (p, _) in archive_ref_files(root, pairs) {
+        let mut src = fs::read_to_string(&p).map_err(|e| e.to_string())?;
+        for (a, b) in pairs {
+            src = src.replace(a.as_str(), b.as_str());
+        }
+        write_atomic(&p, &src)?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+fn project_archive_check_in(root: &Path, name: &str, roadmap: Option<&str>) -> Result<ArchiveCheck, String> {
+    if !project_ok(root, name) {
+        return Err("Projekt nicht gefunden".into());
+    }
+    let single = !root.join(&lay(root).projects).join(name).is_dir();
+    let pairs = archive_pairs(root, name, single, roadmap);
+    let files = archive_ref_files(root, &pairs);
+    Ok(ArchiveCheck { refs: files.iter().map(|(_, h)| h).sum(), files: files.len() })
+}
+
+#[tauri::command(async)]
+fn project_archive_check(name: String, roadmap: Option<String>) -> Result<ArchiveCheck, String> {
+    let root = vault_root()?;
+    if let Some(r) = &roadmap {
+        archive_roadmap_ok(&root, r)?;
+    }
+    project_archive_check_in(&root, &name, roadmap.as_deref())
+}
+
+fn project_archive_in(root: &Path, name: &str, roadmap: Option<&str>, date: &str, note: &str) -> Result<String, String> {
+    if !project_ok(root, name) {
+        return Err("Projekt nicht gefunden".into());
+    }
+    let rm = match roadmap {
+        Some(r) => Some(archive_roadmap_ok(root, r)?),
+        None => None,
+    };
+    let src_dir = root.join(&lay(root).projects).join(name);
+    let single = !src_dir.is_dir();
+    let target = root.join(ARCHIVE_PROJECTS).join(name);
+    if target.exists() {
+        return Err(format!("Im Archiv gibt es schon „{name}“"));
+    }
+    // erst Verweise umschreiben (die Projektdateien liegen noch unter Projects und werden mit erfasst)
+    archive_rewrite(root, &archive_pairs(root, name, single, roadmap))?;
+    fs::create_dir_all(root.join(ARCHIVE_PROJECTS)).map_err(|e| e.to_string())?;
+    if single {
+        fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+        let file = root.join(&lay(root).projects).join(format!("{name}.md"));
+        fs::rename(&file, target.join(format!("{name}.md"))).map_err(|e| e.to_string())?;
+    } else {
+        fs::rename(&src_dir, &target).map_err(|e| format!("Verschieben ging nicht ({e}). Ist eine Datei des Projekts noch geöffnet?"))?;
+    }
+    if let Some(p) = &rm {
+        let file = p.file_name().unwrap_or_default();
+        fs::rename(p, target.join(file)).map_err(|e| e.to_string())?;
+    }
+    let meta = ArchiveMeta { name: name.into(), date: date.into(), note: note.replace(['\n', '\r'], " ").trim().chars().take(400).collect(), roadmap: roadmap.map(String::from), single };
+    write_atomic(&target.join("ARCHIV.json"), &serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?)?;
+    refresh_overview(root);
+    Ok(format!("{ARCHIVE_PROJECTS}/{name}"))
+}
+
+#[tauri::command(async)]
+fn project_archive(name: String, roadmap: Option<String>, date: String, note: String) -> Result<String, String> {
+    if !valid_date(&date) {
+        return Err("Ungültiges Datum".into());
+    }
+    project_archive_in(&vault_root()?, &name, roadmap.as_deref(), &date, &note)
+}
+
+fn archived_in(root: &Path) -> Vec<ArchiveMeta> {
+    let mut v: Vec<ArchiveMeta> = fs::read_dir(root.join(ARCHIVE_PROJECTS))
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter_map(|e| fs::read_to_string(e.path().join("ARCHIV.json")).ok())
+                .filter_map(|s| serde_json::from_str::<ArchiveMeta>(&s).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort_by(|a, b| b.date.cmp(&a.date).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    v
+}
+
+#[tauri::command(async)]
+fn archived_projects() -> Result<Vec<ArchiveMeta>, String> {
+    Ok(archived_in(&vault_root()?))
+}
+
+fn project_restore_in(root: &Path, name: &str) -> Result<String, String> {
+    if !valid_project_name(name) {
+        return Err("Ungültiger Name".into());
+    }
+    let dir = root.join(ARCHIVE_PROJECTS).join(name);
+    let meta: ArchiveMeta = serde_json::from_str(&fs::read_to_string(dir.join("ARCHIV.json")).map_err(|_| "Nicht im Archiv gefunden".to_string())?).map_err(|e| e.to_string())?;
+    let pdir = root.join(&lay(root).projects);
+    if pdir.join(name).exists() || pdir.join(format!("{name}.md")).exists() {
+        return Err(format!("Unter {} gibt es schon „{name}“", lay(root).projects));
+    }
+    let rm_back = match &meta.roadmap {
+        Some(r) => {
+            // Ziel existiert noch nicht: nur normale Pfadteile zulassen, Ordner der Roadmaps
+            if Path::new(r).components().any(|c| !matches!(c, Component::Normal(_))) {
+                return Err("Ungültiger Roadmap-Pfad".into());
+            }
+            let p = root.join(r);
+            if p.parent() != Some(root.join(&lay(root).roadmaps).as_path()) {
+                return Err("Ungültiger Roadmap-Pfad".into());
+            }
+            let file = p.file_name().map(|f| dir.join(f));
+            match file {
+                Some(f) if f.is_file() && !p.exists() => Some((f, p)),
+                _ => None,
+            }
+        }
+        None => None,
+    };
+    if let Some((from, to)) = &rm_back {
+        if let Some(parent) = to.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::rename(from, to).map_err(|e| e.to_string())?;
+    }
+    let _ = fs::remove_file(dir.join("ARCHIV.json"));
+    fs::create_dir_all(&pdir).map_err(|e| e.to_string())?;
+    if meta.single {
+        fs::rename(dir.join(format!("{name}.md")), pdir.join(format!("{name}.md"))).map_err(|e| e.to_string())?;
+        let _ = fs::remove_dir(&dir);
+    } else {
+        fs::rename(&dir, pdir.join(name)).map_err(|e| format!("Zurückholen ging nicht ({e})"))?;
+    }
+    // Verweise zurück (jetzt liegen die Projektdateien wieder unter Projects und werden mit erfasst)
+    let back: Vec<(String, String)> = archive_pairs(root, name, meta.single, meta.roadmap.as_deref()).into_iter().map(|(a, b)| (b, a)).collect();
+    archive_rewrite(root, &back)?;
+    refresh_overview(root);
+    Ok(name.to_string())
+}
+
+#[tauri::command(async)]
+fn project_restore(name: String) -> Result<String, String> {
+    project_restore_in(&vault_root()?, &name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn projekt_archiv_hin_und_zurueck() {
+        let dir = std::env::temp_dir().join("ueberbrain-archiv-test");
+        let _ = fs::remove_dir_all(&dir);
+        let l = lay(&dir);
+        let pdir = dir.join(&l.projects).join("Alpha");
+        fs::create_dir_all(&pdir).unwrap();
+        fs::write(pdir.join("TASKS.md"), format!("- [ ] a\nsiehe {}/Alpha/TASKS.md\n", l.projects)).unwrap();
+        fs::create_dir_all(dir.join(&l.roadmaps)).unwrap();
+        let rm = format!("{}/Projekt-Alpha.md", l.roadmaps);
+        fs::write(dir.join(&rm), "# R\n").unwrap();
+        fs::create_dir_all(dir.join(&l.hub)).unwrap();
+        let todo = format!("- [ ] [[{}/Alpha/TASKS.md]] und [[{rm}]]\n", l.projects);
+        fs::write(dir.join(&l.hub).join("TODO.md"), &todo).unwrap();
+        fs::write(dir.join("CHANGE-LOG.md"), format!("{}/Alpha/ alt\n", l.projects)).unwrap();
+        let c = project_archive_check_in(&dir, "Alpha", Some(&rm)).unwrap();
+        assert_eq!((c.files, c.refs), (2, 3));
+        project_archive_in(&dir, "Alpha", Some(&rm), "2026-12-22", "fertig").unwrap();
+        assert!(!pdir.exists() && dir.join("Archive/Projekte/Alpha/TASKS.md").is_file());
+        assert!(dir.join("Archive/Projekte/Alpha/Projekt-Alpha.md").is_file() && !dir.join(&rm).exists());
+        let t2 = fs::read_to_string(dir.join(&l.hub).join("TODO.md")).unwrap();
+        assert!(t2.contains("Archive/Projekte/Alpha/TASKS.md") && t2.contains("Archive/Projekte/Alpha/Projekt-Alpha.md"));
+        assert!(fs::read_to_string(dir.join("CHANGE-LOG.md")).unwrap().contains(&format!("{}/Alpha/", l.projects)));
+        let a = archived_in(&dir);
+        assert_eq!((a.len(), a[0].note.as_str()), (1, "fertig"));
+        assert!(project_archive_in(&dir, "Alpha", None, "2026-12-22", "").is_err());
+        project_restore_in(&dir, "Alpha").unwrap();
+        assert!(pdir.join("TASKS.md").is_file() && dir.join(&rm).is_file() && !pdir.join("ARCHIV.json").exists());
+        assert_eq!(fs::read_to_string(dir.join(&l.hub).join("TODO.md")).unwrap(), todo);
+        assert!(fs::read_to_string(pdir.join("TASKS.md")).unwrap().contains(&format!("{}/Alpha/TASKS.md", l.projects)));
+        assert!(archived_in(&dir).is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn projekt_hub() {

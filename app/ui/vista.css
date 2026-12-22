@@ -1347,3 +1347,26 @@ html body.newui.vsolo .vgrid{display:block!important;min-height:0!important;heig
 html body.newui.vsolo .vgrid>.vslot{display:block!important;height:auto!important;min-height:0!important}
 html body.newui.vsolo .vgrid>.vslot>.vpanel{overflow:visible!important;height:auto!important;max-height:none!important;flex:none!important}
 .dtools input[type=search]{flex:0 1 220px}
+/* W35 (Rami 22.12.): Projekt abschließen + archivieren */
+dialog.oarch{width:min(520px,92vw)}
+.oarchTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.oarchTop h2{margin:0;font-size:19px}
+.oarch .vdin{display:flex;flex-direction:column;gap:12px}
+.oarchLead{margin:0;font-size:14.5px;line-height:1.5;color:var(--vista-ink)}
+.oarchText{width:100%;box-sizing:border-box;min-height:86px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--vista-edge);background:var(--vista-face);color:var(--vista-ink);font:inherit}
+.oarchFacts{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--vista-sub)}
+.oarchActs{display:flex;justify-content:flex-end;gap:8px}
+.pclose{margin-right:6px}
+.bfoot{display:flex;justify-content:center;padding:18px 0 6px}
+.oarchLink{border:0;background:none;font:inherit;font-size:13px;color:var(--vista-sub);cursor:pointer;padding:6px 12px;border-radius:99px}
+.oarchLink:hover{background:var(--vista-hover);color:var(--vista-ink)}
+.oarchSub{margin:2px 2px 14px}
+.oarchGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.oarchCard{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px 18px;border-radius:18px;background:var(--vista-glass);border:1px solid var(--vista-edge)}
+.oarchCardTop{display:flex;align-items:center;gap:10px}
+.oarchCardTop h3{margin:0;font-size:16px;color:var(--vista-ink)}
+.oarchCheck{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(52,194,122,.16);color:#34c27a;font-size:13px;font-weight:700}
+.oarchNote{margin:0;font-size:13.5px;line-height:1.45;color:var(--vista-ink)}
+.oarchCard .btn{margin-top:4px}
+.oarchHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 4px}
+.oarchHead h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em;color:var(--vista-ink)}

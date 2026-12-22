@@ -6,7 +6,7 @@
   const core = window.__TAURI__?.core;
   if (!core) return;
   const KEY = 'ordo.live';
-  const WRITE = /^(toggle_task|star_task|new_task|new_idea|new_project|idea_to_project|idea_for|sort_queue|add_order|set_order|run_order|capture|mindmap_save|mindmap_to_project|board_save|stand_add|inbox_move|step_done|step_continue|order_answer|hub_save|hub_note|vista_layout_save|note_save|roadmap_create|chat_turn)$/;
+  const WRITE = /^(toggle_task|star_task|new_task|new_idea|new_project|idea_to_project|idea_for|sort_queue|add_order|set_order|run_order|capture|mindmap_save|mindmap_to_project|board_save|stand_add|inbox_move|step_done|step_continue|order_answer|hub_save|hub_note|vista_layout_save|note_save|roadmap_create|chat_turn|project_archive|project_restore)$/;
   const orig = core.invoke.bind(core);
   const ping = () => { try { localStorage.setItem(KEY, String(Date.now()) + ':' + Math.random().toString(36).slice(2, 6)); } catch {} };
   try {

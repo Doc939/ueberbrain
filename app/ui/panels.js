@@ -310,12 +310,22 @@
       const item = (t, fn) => { const b = el('button', null, t); b.type = 'button'; b.onclick = () => { m.remove(); fn(); }; m.append(b); };
       item(p.roadmap ? 'Roadmap öffnen' : 'Roadmap festlegen', () => window.UBRoadmap?.project(p.name));
       if (status !== 'Idee') item('Mindmap öffnen', openMindmap);
+      // W35: abschließen + archivieren
+      if (status !== 'Fertig') item('✓ Projekt abschließen …', () => window.OrdoArchive?.close(p, () => showProject(name)));
+      item('Archivieren …', () => window.OrdoArchive?.archive(p));
       const r = more.getBoundingClientRect();
       m.style.top = Math.round(r.bottom + 6) + 'px';
       m.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px';
       document.body.append(m);
       setTimeout(() => document.addEventListener('mousedown', function off(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('mousedown', off, true); } }, true));
     });
+    // W35: alles erledigt → Abschließen gut sichtbar im Kopf
+    if (status !== 'Fertig' && (rm?.finished || (!rm?.phases?.length && p.open === 0 && p.done > 0))) {
+      const fin = el('button', 'btn primary pclose', '✓ Projekt abschließen');
+      fin.title = 'Alles erledigt – als fertig markieren';
+      fin.addEventListener('click', () => window.OrdoArchive?.close(p, () => showProject(name)));
+      row.append(fin);
+    }
     row.append(more);
     head.append(row);
     const goal = (kind?.art === 'ziel' && kind.ziel) || rm?.goal || p.stage?.goal || '';
@@ -365,7 +375,8 @@
       const acts = el('div', 'pfinalActs');
       const rmb = el('button', 'btn small', 'Roadmap ansehen'); rmb.onclick = () => window.UBRoadmap?.project(p.name);
       const full = el('button', 'btn small', 'Alle Bausteine zeigen'); full.onclick = () => { (showProject.full ||= {})[name] = true; showProject(name); };
-      acts.append(rmb, full);
+      const arc = el('button', 'btn small', 'Archivieren'); arc.onclick = () => window.OrdoArchive?.archive(p); // W35
+      acts.append(rmb, full, arc);
       fin.append(acts);
       w.append(fin);
       return;

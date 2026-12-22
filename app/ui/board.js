@@ -91,6 +91,7 @@
     const body = el('div', 'bbody');
     wrap.append(body);
     renderBody();
+    const foot = el('div', 'bfoot'); wrap.append(foot); window.OrdoArchive?.link(foot); // W35
   }
   function renderBody() {
     const body = wrap.querySelector('.bbody');
