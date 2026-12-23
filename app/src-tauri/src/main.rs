@@ -3860,6 +3860,8 @@ fn set_order(line: usize, raw: String, action: String, note: String, date: Strin
             replace_line(&src, line, &raw, &format!("- [ ] **{agent}**: {text}{WAIT_MARK}{}: {note}", owner()))?
         }
         "reopen" => replace_line(&src, line, &raw, &format!("- [ ] **{agent}**: {text}"))?,
+        // Fix-Lauf 23.12.: offenen Auftrag verwerfen – wandert nach „Erledigt“ mit Vermerk, wie in Ordo Mobil
+        "discard" => move_done(&src, line, &raw, &format!("- [x] **{agent}**: {text} — verworfen (Ordo, {date})"))?,
         _ => return Err("Unbekannte Aktion".into()),
     };
     write_atomic(&p, &updated)?;
@@ -5976,6 +5978,14 @@ Text
             fs::read_to_string(dir.join("Hub/AUFTRAEGE.md")).unwrap(),
             "# A\n\n## Offen\n\n## Erledigt\n- [x] **Codex**: Test prüfen (von Ordo, 03.12.) — erledigt von Hand (Ordo, 03.12.)\n"
         );
+        add_order("Gemini".into(), "Weg damit".into(), "03.12.".into()).unwrap();
+        let o = parse_orders(&fs::read_to_string(dir.join("Hub/AUFTRAEGE.md")).unwrap()).into_iter().find(|o| !o.done).unwrap();
+        set_order(o.line, o.raw.clone(), "wait".into(), "unklar".into(), "03.12.".into()).unwrap();
+        let o = parse_orders(&fs::read_to_string(dir.join("Hub/AUFTRAEGE.md")).unwrap()).into_iter().find(|o| !o.done).unwrap();
+        set_order(o.line, o.raw.clone(), "discard".into(), "".into(), "03.12.".into()).unwrap();
+        let src = fs::read_to_string(dir.join("Hub/AUFTRAEGE.md")).unwrap();
+        assert!(src.contains("- [x] **Gemini**: Weg damit (von Ordo, 03.12.) — verworfen (Ordo, 03.12.)"), "{src}");
+        assert!(parse_orders(&src).iter().all(|o| o.done));
         let _ = fs::remove_dir_all(&dir);
     }
 

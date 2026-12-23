@@ -623,6 +623,7 @@ window.UBI18N_EN = {
   "→ Projekt machen": "→ Make project",
   "→ Projekt öffnen": "→ Open project",
   "↺ Wieder offen": "↺ Reopen",
+  "✕ Verwerfen": "✕ Discard",
   "↻ KI-Bericht": "↻ AI report",
   "⏳ arbeitet gerade": "⏳ working now",
   "⏳ läuft": "⏳ running",

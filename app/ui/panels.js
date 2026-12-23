@@ -887,6 +887,7 @@
         row.append(btn('✓ Erledigt', () => ask(row, o, 'done', 'Ergebnis in einem Halbsatz')));
         if (o.waiting == null) row.append(btn('⏸ Wartet', () => ask(row, o, 'wait', 'Warum? (kurzer Grund)')));
         else row.append(btn('↺ Wieder offen', () => setOrder(o, 'reopen', '')));
+        row.append(btn('✕ Verwerfen', () => { if (confirm(`Auftrag an ${o.agent} verwerfen?\n\nEr kommt unter „Erledigt“ mit dem Vermerk „verworfen“.`)) setOrder(o, 'discard', ''); }));
       }
       box.append(row);
       w.append(box);
@@ -961,7 +962,7 @@
   async function setOrder(o, action, note) {
     try {
       const status = await invoke('set_order', { line: o.line, raw: o.raw, action, note, date: shortDate() });
-      toast({ done: 'Erledigt', wait: 'Wartet', reopen: 'Wieder offen' }[action] + ' · ' + status);
+      toast({ done: 'Erledigt', wait: 'Wartet', reopen: 'Wieder offen', discard: 'Verworfen' }[action] + ' · ' + status);
     } catch (e) { toast(String(e), true); }
     showOrders(true);
   }
