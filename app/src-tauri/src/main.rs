@@ -5252,6 +5252,9 @@ mod tests {
     fn projekt_archiv_hin_und_zurueck() {
         let dir = std::env::temp_dir().join("ueberbrain-archiv-test");
         let _ = fs::remove_dir_all(&dir);
+        // wie vault_root(): Temp kann Symlink (macOS) oder Kurzpfad (Windows-CI) sein
+        fs::create_dir_all(&dir).unwrap();
+        let dir = plain(dir.canonicalize().unwrap());
         let l = lay(&dir);
         let pdir = dir.join(&l.projects).join("Alpha");
         fs::create_dir_all(&pdir).unwrap();
