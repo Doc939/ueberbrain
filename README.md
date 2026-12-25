@@ -23,7 +23,7 @@ Ordo Vista ist das neue Aussehen: Glasflächen über einer ruhigen Landschaft, g
 
 - **Projekte im Fokus**: Auf der Startseite stehen die Projekte, die dir gerade wichtig sind. Du legst je Projekt fest, ob du daran *arbeitest*, es *überwachst* (läuft gerade eine KI?) oder ein *Ziel* verfolgst.
 - **Anpassen**: Startseite und Projektseiten bestehen aus Bausteinen, die du verschieben, hinzufügen und entfernen kannst. Die Anordnung liegt als Datei im Vault (`Hub/Vista/`) und wandert so mit.
-- **Aussehen**: Hintergrund (neun Szenen oder ein eigenes Bild), Oberfläche (Glas, Matt, Glänzend) und Farbpalette wählst du über den Paletten-Knopf in der Leiste.
+- **Aussehen**: Hintergrund (neun Szenen oder ein eigenes Bild), Oberfläche (Glas, Matt, Glänzend) und Farbpalette wählst du in den Einstellungen unter „Aussehen“.
 - **Strg+K** sucht überall: Seiten, Projekte und Notizen.
 - **Projektart**: Jedes Projekt ist *dauerhaft* oder hat ein *Ziel* (mit Monat). Festlegen und ändern jederzeit über den Chip im Projektkopf, nie Pflicht.
 - **Mehr sehen, weniger lesen**: Fortschritt als Ringe, Projekte als Kacheln.
