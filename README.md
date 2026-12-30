@@ -2,6 +2,8 @@
 
 Ordo ist eine kostenlose Desktop-App, in der du alle Projekte, Ideen, Todos und Notizen als normale Markdown-Dateien an einem Ort siehst, ähnlich wie in Obsidian. Der Unterschied: Claude, Codex und Gemini arbeiten nach festen Regeln direkt in diesem Vault mit. Sie bekommen Aufträge, übergeben Arbeit aneinander und prüfen sich gegenseitig. Dabei durchläuft eine Sache den ganzen Weg von der Quelle über Idee und Mindmap bis zum fertigen Projekt. Alles läuft lokal, ohne Server und ohne eigene KI-Kosten, weil jeder seine eigenen Abos nutzt.
 
+**➡️ [Herunterladen und installieren: Schritt für Schritt](#herunterladen-und-installieren)**
+
 **Gut zu wissen:**
 - Für die KI-Funktionen brauchst du ein eigenes Abo bei mindestens einer KI (Claude, ChatGPT/Codex oder Gemini). Ohne Abo nutzt du Ordo als Übersicht für Projekte, Aufgaben und Ideen.
 - Ordo ist Open Source (MIT-Lizenz), hat keinen eigenen Server, kein Konto und sammelt keine Nutzungsdaten. Wenn eine KI arbeitet, gehen die Texte, die sie liest, an ihren Anbieter. Was jede KI darf, zeigt die App unter Einstellungen → „Was darf die KI?“.
@@ -40,22 +42,33 @@ Was sich geändert hat, steht im [Changelog](CHANGELOG.md).
 
 Ordo is a free desktop app (Windows, macOS) that shows your projects, ideas, to-dos and notes as plain Markdown files in one place, similar to Obsidian. The difference: Claude, Codex and Gemini work directly inside the vault by fixed rules: they take tasks, hand work to each other and review each other. Everything runs locally, no server and no extra AI costs, because everyone uses their own subscriptions (you need your own Claude, ChatGPT/Codex or Gemini plan for the AI features). Ordo is open source (MIT), has no server or account and collects no usage data. Switch the app to English under **Design → Language** or with the globe button in the sidebar.
 
-## Herunterladen
+## Herunterladen und installieren
 
-Fertige Versionen gibt es unter **Releases** bzw. als Artefakt im Reiter **Actions** (Workflow „Build“):
+Alle fertigen Versionen liegen unter **[Releases → neueste Version](https://github.com/Doc939/ueberbrain/releases/latest)**. Ein GitHub-Konto oder eine Einladung ist dafür nicht nötig.
 
-- **macOS** (Apple Silicon und Intel): `Ordo_…_universal.dmg`
-- **Windows**: `Ordo_…_x64-setup.exe`
+### Windows
 
-### macOS: erster Start
+1. [Neueste Version öffnen](https://github.com/Doc939/ueberbrain/releases/latest) und unten unter **Assets** die Datei `Ordo_…_x64-setup.exe` anklicken.
+2. Die heruntergeladene Datei doppelklicken.
+3. Meldet Windows „Der Computer wurde durch Windows geschützt“: **Weitere Informationen → Trotzdem ausführen**. Die Warnung kommt, weil Ordo nicht signiert ist.
+4. Installation durchklicken und Ordo starten.
 
-Die App ist nicht von Apple signiert. macOS meldet deshalb „beschädigt“ oder „nicht verifiziert“. Einmalig nach dem Kopieren in „Programme“ im Terminal:
+### macOS (Apple Silicon und Intel)
 
-```sh
-xattr -dr com.apple.quarantine /Applications/Ordo.app
-```
+1. [Neueste Version öffnen](https://github.com/Doc939/ueberbrain/releases/latest) und unten unter **Assets** die Datei `Ordo_…_universal.dmg` anklicken.
+2. Die Datei öffnen und Ordo in „Programme“ ziehen.
+3. Die App ist nicht von Apple signiert. Meldet macOS „beschädigt“ oder „nicht verifiziert“, einmalig im Terminal eingeben:
 
-Danach startet sie normal.
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Ordo.app
+   ```
+
+4. Ordo starten.
+
+### Erster Start
+
+1. In der Einrichtung einen eigenen Ordner für Projekte und Notizen wählen.
+2. Optional eine KI verbinden, siehe [Voraussetzungen für die KI-Funktionen](#voraussetzungen-für-die-ki-funktionen). Ohne KI funktionieren Projekte, Aufgaben und Notizen trotzdem.
 
 ## Voraussetzungen für die KI-Funktionen
 
