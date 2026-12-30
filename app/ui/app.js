@@ -43,6 +43,7 @@ window.UBNav = {
     nav.cur = { key, restore };
     drawBack();
   },
+  key: () => nav.cur?.key || '',
   // W34: aktuelle Ansicht neu aufbauen (Live-Aktualisierung), ohne den Verlauf zu ändern
   refresh() {
     if (!nav.cur) return;

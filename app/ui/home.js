@@ -984,7 +984,7 @@
   }
 
   window.UBHome = { types: T, focusTodos: () => firstThings(), // W34
-    show: () => show(false), stop: () => clearTimeout(timer),
+    poll: () => show(true), show: () => show(false), stop: () => clearTimeout(timer),
     setMode: (v) => { if (!MODED(design.theme)) design.theme = 'ueber'; design.mode = v; applyDesign(); },
     getMode: () => design.mode,
     refresh: () => { sig = ''; if (api().isActive('home')) show(false); },

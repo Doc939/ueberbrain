@@ -991,6 +991,7 @@
       begin, toast, fileLink, taskRow, projectCard, today, shortDate, isActive, AGENTS,
       showTodos, showProjects, showProject, showIdeas, showOrders: () => showOrders(),
       setProjects: (p) => { projectCache = p; },
+      pollOrders: () => showOrders(true, true),
     },
   };
 })();

@@ -4,6 +4,7 @@
 mod chat;
 mod mobil;
 mod terminal;
+mod watch;
 
 use pulldown_cmark::{html, Options, Parser};
 use serde::{Deserialize, Serialize};
@@ -4571,6 +4572,16 @@ struct SyncInfo {
     changed: usize,    // Dateien noch nicht gesichert
     ahead: usize,      // Commits noch nicht hochgeladen
     behind: usize,     // Commits auf GitHub (z. B. von Ordo Mobil), noch nicht hier
+    problems: Vec<String>, // Meldungen des Auto-Sync-Skripts (<Hub>/SYNC-PROBLEM.json, fehlt = alles gut)
+}
+
+/// Probleme, die das Auto-Sync-Skript hinterlegt hat: {"seit": "…", "probleme": ["…"]}
+fn sync_problems(root: &Path) -> Vec<String> {
+    let Ok(s) = fs::read_to_string(root.join(lay(root).hub).join("SYNC-PROBLEM.json")) else { return vec![] };
+    match serde_json::from_str::<serde_json::Value>(s.trim_start_matches('\u{feff}')) {
+        Ok(v) => v["probleme"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).map(|x| cut(x, 300)).collect()).unwrap_or_default(),
+        Err(_) => vec!["Meldung des Auto-Sync ist nicht lesbar".into()],
+    }
 }
 static LAST_FETCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -4592,7 +4603,7 @@ fn sync_info(root: &Path, fetch: bool) -> SyncInfo {
     }
     let base = sync_state(root);
     let count = |range: &str| git_out(root, &["rev-list", "--count", range]).and_then(|s| s.parse().ok()).unwrap_or(0);
-    SyncInfo { last: base.last, changed: base.changed, ahead: count("@{u}..HEAD"), behind: count("HEAD..@{u}") }
+    SyncInfo { last: base.last, changed: base.changed, ahead: count("@{u}..HEAD"), behind: count("HEAD..@{u}"), problems: sync_problems(root) }
 }
 
 #[tauri::command(async)]
@@ -4974,6 +4985,7 @@ fn main() {
         // falls das Skript scheitert, zeigt es sich spätestens nach 4 s trotzdem.
         .setup(|app| {
             use tauri::Manager;
+            watch::start(app.handle().clone());
             if let Some(w) = app.get_webview_window("main") {
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(4));
@@ -5247,6 +5259,18 @@ fn project_restore(name: String) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sync_probleme_lesen() {
+        let dir = std::env::temp_dir().join("ueberbrain-syncproblem-test");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("Hub")).unwrap();
+        assert!(sync_problems(&dir).is_empty());
+        fs::write(dir.join("Hub/SYNC-PROBLEM.json"), "\u{feff}{\"seit\":\"x\",\"probleme\":[\"A: Konflikt\"]}").unwrap();
+        assert_eq!(sync_problems(&dir), vec!["A: Konflikt".to_string()]);
+        fs::write(dir.join("Hub/SYNC-PROBLEM.json"), "kaputt").unwrap();
+        assert_eq!(sync_problems(&dir).len(), 1);
+    }
 
     #[test]
     fn projekt_archiv_hin_und_zurueck() {

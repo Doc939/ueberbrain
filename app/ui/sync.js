@@ -18,9 +18,16 @@
     if (s.behind) p.push(`${s.behind} neu auf GitHub (z. B. vom Handy)`);
     return p;
   };
+  let told = '';
   function paint(s) {
-    const p = open(s);
+    const p = open(s), bad = s.problems || [];
     b.classList.toggle('dirty', p.length > 0);
+    // Meldung des Auto-Sync (früher Telegram): rotes Symbol, bis es behoben ist, dazu einmal ein Hinweis
+    b.classList.toggle('bad', bad.length > 0);
+    const msg = bad.join(' · ');
+    if (msg && msg !== told) toast('Backup-Problem: ' + msg, true);
+    told = msg;
+    if (msg && !busy) { b.title = 'Backup-Problem: ' + msg; return; }
     b.title = busy ? 'Synchronisiert …' : `Sync ${ago(s.last)}` + (p.length ? ' · ' + p.join(' · ') + ' · Klicken zum Synchronisieren' : ' · alles aktuell');
   }
   async function refresh(fetch) {
@@ -37,7 +44,7 @@
       busy = false;
       paint(s);
       const p = open(s);
-      toast(p.length ? 'Sync fertig, offen: ' + p.join(', ') : 'Synchronisiert', p.length > 0);
+      if (!s.problems?.length) toast(p.length ? 'Sync fertig, offen: ' + p.join(', ') : 'Synchronisiert', p.length > 0);
     } catch (e) {
       busy = false;
       toast(String(e), true);

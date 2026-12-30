@@ -1378,6 +1378,7 @@ html body.newui #bar #syncBtn svg{width:19px;height:19px;fill:none;stroke:curren
 html body.newui #bar #syncBtn.dirty{background:#ffd9bd;border-color:#ffb887;color:#8a3f12;box-shadow:0 0 0 3px #ffb88755,0 0 18px #ffb887aa;animation:syncGlow 2.4s ease-in-out infinite}
 html body.newui #bar #syncBtn.spin{animation:none}
 html body.newui #bar #syncBtn.spin svg{animation:syncSpin .9s linear infinite}
+html body.newui #bar #syncBtn.bad{background:#d92d20;border-color:#ff8a80;color:#fff;box-shadow:0 0 0 3px #d92d2055;animation:none}
 @keyframes syncSpin{to{transform:rotate(-360deg)}}
 @keyframes syncGlow{50%{box-shadow:0 0 0 3px #ffb88733,0 0 8px #ffb88766}}
 @media (prefers-reduced-motion:reduce){html body.newui #bar #syncBtn.dirty{animation:none}html body.newui #bar #syncBtn.spin svg{animation-duration:2.4s}}
