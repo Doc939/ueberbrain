@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1
+
+### Neu
+- **Live-Aktualisierung**: Ändert eine KI oder ein anderes Programm Dateien im Vault, zieht die offene Ansicht in etwa einer Sekunde nach. Während du tippst, markierst oder etwas anpasst, wartet Ordo damit.
+- **Backup-Probleme am Sync-Symbol**: Liegt im Vault eine `Hub/SYNC-PROBLEM.json`, wird das Symbol rot und zeigt die Meldung.
+
+### Behoben
+- **Freigaben im Chat (Mac)**: Befehle mit Leerzeichen im Pfad, Anführungszeichen oder Verkettungen lassen sich jetzt direkt im Chat erlauben. Der Befehl wird vollständig angezeigt.
+- Eine früher gespeicherte, nicht erlaubbare Freigabe blockiert nicht mehr jede weitere Nachricht. Was nur im Terminal erlaubt werden kann, sagt Ordo dazu.
+
 ## 0.4.0 – Ordo Vista
 
 Neues Design und neue Startseite. Alle Funktionen aus 0.3 bleiben erhalten.
