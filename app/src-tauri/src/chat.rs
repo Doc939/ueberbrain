@@ -17,7 +17,8 @@ pub enum ChatEvent {
     Text { text: String, delta: bool },
     Tool { id: String, name: String, detail: String },
     Result { id: String, ok: bool, output: String },
-    Denied { tool: String, detail: String, rule: String },
+    /// `ok`: im Chat freigebbar; sonst nur im Terminal (siehe `rule_ok`)
+    Denied { tool: String, detail: String, rule: String, ok: bool },
     Usage { line: String, context: u64, output: u64 },
     Error { text: String },
     Quota,
@@ -33,9 +34,30 @@ fn runs() -> &'static Mutex<HashMap<String, Child>> {
 
 const KIS: &[&str] = &["Claude", "Codex", "Gemini"];
 
-/// Freigabe-Regel nur ohne Zeichen, die cmd.exe bzw. die Shell auswerten würde (sonst wäre es eine Hintertür).
-pub fn rule_ok(r: &str) -> bool {
-    !r.is_empty() && r.len() <= 200 && !r.chars().any(|c| "&|<>^%!\"\r\n`".contains(c))
+/// Darf diese Freigabe-Regel an die CLI gehen?
+pub fn rule_ok(ki: &str, r: &str) -> bool {
+    rule_ok_on(cfg!(windows), ki, r)
+}
+
+/// Windows startet die CLI über cmd.exe: dort keine Zeichen, die cmd auswerten würde (sonst wäre es eine Hintertür).
+/// macOS/Linux übergeben jedes Argument unverändert (`exec "$@"`), Claude vergleicht den ganzen Befehl (geprüft 27.12.2026).
+/// Für Gemini ist das nicht geprüft, dort gilt überall die strenge Regel.
+fn rule_ok_on(windows: bool, ki: &str, r: &str) -> bool {
+    if !windows && ki == "Claude" {
+        return !r.is_empty() && r.len() <= MAX_RULE && !r.chars().any(|c| c.is_control() && c != '\n' && c != '\t');
+    }
+    !r.is_empty() && r.len() <= 200 && !r.chars().any(|c| "&|<>^%!\"\r\n\0`".contains(c))
+}
+
+const MAX_RULE: usize = 4000;
+
+/// Freigabe-Karte. Der Befehl steht ungekürzt darin, damit man sieht, was man erlaubt.
+fn denied(ki: &str, tool: String, input: &Value, rule: String) -> ChatEvent {
+    let detail = match input.get("command") {
+        Some(c) => short(c, MAX_RULE),
+        None => tool_detail(input),
+    };
+    ChatEvent::Denied { detail, ok: rule_ok(ki, &rule), rule, tool }
 }
 
 fn fmt_num(n: u64) -> String {
@@ -134,7 +156,8 @@ pub fn parse_line(ki: &str, line: &str, tools: &mut HashMap<String, (String, Val
             "result" => {
                 for d in v.get("permission_denials").and_then(|d| d.as_array()).into_iter().flatten() {
                     let tool = short(&d["tool_name"], 60);
-                    out.push(ChatEvent::Denied { detail: tool_detail(&d["tool_input"]), rule: claude_rule(&tool, &d["tool_input"]), tool });
+                    let rule = claude_rule(&tool, &d["tool_input"]);
+                    out.push(denied(ki, tool, &d["tool_input"], rule));
                 }
                 if v.get("is_error").and_then(|e| e.as_bool()).unwrap_or(false) {
                     out.push(ChatEvent::Error { text: short(&v["result"], 600) });
@@ -212,7 +235,7 @@ pub fn parse_line(ki: &str, line: &str, tools: &mut HashMap<String, (String, Val
                             Some(c) => format!("{name}({})", c.trim()),
                             None => name.clone(),
                         };
-                        out.push(ChatEvent::Denied { tool: name.clone(), detail: tool_detail(params), rule });
+                        out.push(denied(ki, name.clone(), params, rule));
                     }
                 }
             }
@@ -300,9 +323,9 @@ fn turn_inner(ki: String, session: Option<String>, dir: Option<String>, text: St
             return Err("Ungültige Sitzung".into());
         }
     }
-    if let Some(bad) = allow.iter().find(|r| !rule_ok(r)) {
-        return Err(format!("Diese Freigabe geht nur im klassischen Terminal: {bad}"));
-    }
+    // Unzulässige Freigaben weglassen statt abbrechen: eine früher gespeicherte Regel blockierte sonst jede Nachricht.
+    // Der Befehl wird dann einfach wieder abgelehnt und erscheint als Karte.
+    let allow: Vec<String> = allow.into_iter().filter(|r| rule_ok(&ki, r)).collect();
     let root = crate::vault_root()?;
     let cwd = crate::terminal::start_dir_pub(&root, dir.as_deref())?;
     let outside = !cwd.starts_with(&root);
@@ -450,14 +473,14 @@ mod tests {
         // Gemini (echte Zeilen): Shell nicht freigegeben → Freigabe-Karte
         parse_line("Gemini", r#"{"type":"tool_use","tool_name":"run_shell_command","tool_id":"rs1","parameters":{"command":"echo hi"}}"#, &mut t);
         let r = parse_line("Gemini", r#"{"type":"tool_result","tool_id":"rs1","status":"error","output":"Tool not found","error":{"type":"tool_not_registered"}}"#, &mut t);
-        assert_eq!(r[1], ChatEvent::Denied { tool: "run_shell_command".into(), detail: "echo hi".into(), rule: "run_shell_command(echo hi)".into() });
+        assert_eq!(r[1], ChatEvent::Denied { tool: "run_shell_command".into(), detail: "echo hi".into(), rule: "run_shell_command(echo hi)".into(), ok: true });
         assert_eq!(parse_line("Gemini", r#"{"type":"message","role":"assistant","content":"ok","delta":true}"#, &mut t), vec![ChatEvent::Text { text: "ok".into(), delta: true }]);
         assert!(parse_line("Gemini", r#"{"type":"message","role":"user","content":"x"}"#, &mut t).is_empty());
         // Claude: Werkzeug, abgelehnter Befehl, Anmeldefehler
         let a = parse_line("Claude", r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Ich teste."},{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"cargo test"}}]}}"#, &mut t);
         assert_eq!(a[1], ChatEvent::Tool { id: "tu1".into(), name: "Bash".into(), detail: "cargo test".into() });
         let res = parse_line("Claude", r#"{"type":"result","is_error":true,"result":"Failed to authenticate","permission_denials":[{"tool_name":"Bash","tool_use_id":"tu1","tool_input":{"command":"cargo test"}}],"usage":{"input_tokens":10,"cache_read_input_tokens":90,"output_tokens":3}}"#, &mut t);
-        assert_eq!(res[0], ChatEvent::Denied { tool: "Bash".into(), detail: "cargo test".into(), rule: "Bash(cargo test)".into() });
+        assert_eq!(res[0], ChatEvent::Denied { tool: "Bash".into(), detail: "cargo test".into(), rule: "Bash(cargo test)".into(), ok: true });
         assert_eq!(res[1], ChatEvent::Error { text: "Failed to authenticate".into() });
         assert!(matches!(res[2], ChatEvent::Usage { context: 100, .. }));
         assert!(parse_line("Claude", "kein json", &mut t).is_empty());
@@ -473,8 +496,25 @@ mod tests {
 
     #[test]
     fn chat_regeln_und_args() {
-        assert!(rule_ok("Bash(cargo test)") && rule_ok("run_shell_command(npm run build)"));
-        assert!(!rule_ok("Bash(rm x & del y)") && !rule_ok("Bash(echo %PATH%)") && !rule_ok("a|b") && !rule_ok(""));
+        for win in [true, false] {
+            assert!(rule_ok_on(win, "Claude", "Bash(cargo test)") && rule_ok_on(win, "Gemini", "run_shell_command(npm run build)"));
+            assert!(!rule_ok_on(win, "Claude", ""));
+            assert!(!rule_ok_on(win, "Claude", "Bash(a\0b)"));
+            assert!(!rule_ok_on(win, "Gemini", "run_shell_command(a && b)"));
+        }
+        // Windows (cmd.exe): streng
+        for bad in ["Bash(rm x & del y)", "Bash(echo %PATH%)", "a|b", "Bash(bash \"a b.sh\")"] {
+            assert!(!rule_ok_on(true, "Claude", bad), "{bad}");
+        }
+        // macOS: Pfade mit Leerzeichen und verkettete Befehle (Fehler aus 0.4.0)
+        for good in ["Bash(bash \"/Users/x/Claude Code OS/skill-load.sh\" task)", "Bash(cd \"a b\" && for f in x y; do\n cat \"$f\"; done)"] {
+            assert!(rule_ok_on(false, "Claude", good), "{good}");
+        }
+        assert!(!rule_ok_on(false, "Claude", &"x".repeat(MAX_RULE + 1)));
+        // Karte zeigt den ganzen Befehl und ob er im Chat freigebbar ist
+        let lang = format!("echo \"{}\"", "a".repeat(500));
+        let ChatEvent::Denied { detail, ok, .. } = denied("Claude", "Bash".into(), &serde_json::json!({ "command": lang }), format!("Bash({lang})")) else { panic!() };
+        assert_eq!((detail, ok), (lang, !cfg!(windows)));
         let a = chat_args("Codex", Some("abc"), &[], None);
         assert_eq!(a.join(" "), "codex exec --json --skip-git-repo-check -s workspace-write resume abc -");
         let g = chat_args("Gemini", None, &["run_shell_command(echo hi)".into()], None);

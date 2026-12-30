@@ -101,6 +101,7 @@
   const isModern = (p) => p.mode === 'modern' && canModern(p);
   const chatCtx = {
     changed: () => { drawTabs(); drawCmds(); drawSide(); },
+    terminal: (p) => setMode(p, 'klassisch'),
     usage: (name, line, replace) => noteUsage(name, { line, replace }),
     limits: (name, items) => noteLimits(name, items),
     gemini: () => pollGemini(),

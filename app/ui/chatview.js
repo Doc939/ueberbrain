@@ -125,6 +125,13 @@
     d.append(el('div', null, `${p.name} möchte ausführen:`), el('code', null, m.detail || m.rule));
     if (m.answered) { d.append(el('div', 'muted small', m.answered)); return d; }
     const row = el('div', 'row');
+    if (m.ok === false) { // Sonderzeichen: nicht als Freigabe übergebbar (chat.rs rule_ok) → nie speichern, ans Terminal verweisen
+      d.append(el('div', 'muted small', 'Diesen Befehl kannst du nur im Terminal erlauben (Sonderzeichen). Stell die Aufgabe dort noch einmal.'));
+      if (!p.session && p.ctx?.terminal) row.append(button('Terminal öffnen', () => p.ctx.terminal(p), 'primary'));
+      row.append(button('Ablehnen', () => { m.answered = 'Abgelehnt'; save(p); send(p, `Nicht erlaubt: ${m.detail || m.rule}. Finde einen anderen Weg oder frag mich.`); }));
+      d.append(row);
+      return d;
+    }
     const answer = (label, allow, keep) => {
       m.answered = label;
       if (keep && !p.chat.allow.includes(m.rule)) p.chat.allow.push(m.rule);
@@ -154,7 +161,7 @@
         else { lastAi = { t: 'ai', text: ev.text, at: Date.now() }; c.msgs.push(lastAi); }
       } else if (ev.kind === 'tool') { lastAi = null; c.msgs.push({ t: 'tool', id: ev.id, name: ev.name, detail: ev.detail }); }
       else if (ev.kind === 'result') c.msgs.push({ t: 'result', id: ev.id, ok: ev.ok, output: ev.output });
-      else if (ev.kind === 'denied') { lastAi = null; c.msgs.push({ t: 'denied', tool: ev.tool, detail: ev.detail, rule: ev.rule }); }
+      else if (ev.kind === 'denied') { lastAi = null; c.msgs.push({ t: 'denied', tool: ev.tool, detail: ev.detail, rule: ev.rule, ok: ev.ok }); }
       else if (ev.kind === 'usage') {
         c.context = ev.context;
         if (ki(p) === 'Gemini') {
